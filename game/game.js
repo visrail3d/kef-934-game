@@ -312,6 +312,85 @@ const AudioEngine = (() => {
     });
   }
 
+  function playSparkCrackle() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const bursts = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < bursts; i++) {
+      const t = now + i * (0.028 + Math.random() * 0.03);
+      const src = actx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const hp = actx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.value = 3400 + Math.random() * 2600;
+      hp.Q.value = 2.4;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.065, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(masterGain);
+      src.start(t, Math.random() * 1.5, 0.04);
+    }
+  }
+
+  function playSirenPulse() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const lp = actx.createBiquadFilter();
+    const g = actx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.linearRampToValueAtTime(590, now + 0.48);
+    osc.frequency.linearRampToValueAtTime(310, now + 1.05);
+
+    lp.type = "lowpass";
+    lp.frequency.value = 720;
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.085, now + 0.14);
+    g.gain.setValueAtTime(0.075, now + 0.72);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 1.14);
+  }
+
+  function playDoorSeal() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.6);
+
+    const thud = actx.createBufferSource();
+    thud.buffer = noiseBuffer;
+    const lp = actx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 420;
+    const tg = actx.createGain();
+    tg.gain.setValueAtTime(0.24, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    thud.connect(lp);
+    lp.connect(tg);
+    tg.connect(masterGain);
+    thud.start(now, 0, 0.35);
+  }
+
   updateMuteUI();
   return {
     unlock,
@@ -322,6 +401,9 @@ const AudioEngine = (() => {
     playDoorOpen,
     playCaught,
     playWin,
+    playSparkCrackle,
+    playSirenPulse,
+    playDoorSeal,
   };
 })();
 
@@ -345,9 +427,42 @@ window.addEventListener("keyup", (e) => {
 });
 
 // --- Состояние уровня ---
-let player, stations, crates, drones, door, lamps, particles, cameraX, time, gameState, shake;
+let player, stations, crates, drones, door, lamps, particles, dustMotes, steamVents;
+let cameraX, time, gameState, shake;
 let hackSoundTimer = 0;
 let alarmSoundTimer = 0;
+let hitstopTimer = 0;
+let escapeMode = false;
+let escapeTimer = 18.0;
+let sirenTimer = 0;
+let faultyLampState = { cooldown: 2.6, flickerTimer: 0, brightness: 1 };
+
+const ESCAPE_DURATION = 18.0;
+const FAULTY_LAMP_INDEX = 2; // 3-я лампа по счету
+
+function initAmbientWorld() {
+  dustMotes = [];
+  for (const lx of lamps) {
+    for (let i = 0; i < 8; i++) {
+      dustMotes.push({
+        lampX: lx,
+        x: lx + (Math.random() - 0.5) * 320,
+        y: 62 + Math.random() * (GROUND_Y - 82),
+        vx: (Math.random() - 0.5) * 10,
+        vy: 5 + Math.random() * 10,
+        size: 1.0 + Math.random() * 1.8,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  steamVents = [
+    { x: 330, timer: 1.4, active: 0 },
+    { x: 870, timer: 3.1, active: 0 },
+    { x: 1620, timer: 2.2, active: 0 },
+    { x: 2430, timer: 3.8, active: 0 },
+  ];
+}
 
 function resetLevel() {
   time = 0;
@@ -355,8 +470,17 @@ function resetLevel() {
   cameraX = 0;
   hackSoundTimer = 0;
   alarmSoundTimer = 0;
-  gameState = "playing"; // playing | caught | won
+  hitstopTimer = 0;
+  escapeMode = false;
+  escapeTimer = ESCAPE_DURATION;
+  sirenTimer = 0;
+  faultyLampState = { cooldown: 2.4, flickerTimer: 0, brightness: 1 };
+  gameState = "playing"; // playing | caught | won | sealed
   particles = [];
+
+  if (objectiveEl) {
+    objectiveEl.classList.remove("escape-alert");
+  }
 
   player = {
     x: 150,
@@ -383,18 +507,149 @@ function resetLevel() {
   ];
 
   drones = [
-    { x: 640, y: 170, minX: 430, maxX: 1120, speed: 125, dir: 1, coneW: 210 },
-    { x: 1850, y: 165, minX: 1420, maxX: 2380, speed: 155, dir: -1, coneW: 230 },
+    {
+      x: 640,
+      y: 170,
+      minX: 430,
+      maxX: 1120,
+      baseSpeed: 125,
+      speed: 125,
+      dir: 1,
+      coneW: 210,
+      state: "PATROL",
+      suspiciousTimer: 0,
+      lastSeenX: 640,
+      aimX: 705,
+      hadContact: false,
+    },
+    {
+      x: 1850,
+      y: 165,
+      minX: 1420,
+      maxX: 2380,
+      baseSpeed: 155,
+      speed: 155,
+      dir: -1,
+      coneW: 230,
+      state: "PATROL",
+      suspiciousTimer: 0,
+      lastSeenX: 1850,
+      aimX: 1785,
+      hadContact: false,
+    },
   ];
 
   door = { x: 2600, w: 170, h: 330, open: false };
   lamps = [240, 740, 1240, 1740, 2240, 2600];
+  initAmbientWorld();
 }
 
 resetLevel();
 
-function spawnParticle(x, y, vx, vy, color, life, size) {
-  particles.push({ x, y, vx, vy, color, life, maxLife: life, size });
+function spawnParticle(x, y, vx, vy, color, life, size, gravity = 0) {
+  particles.push({ x, y, vx, vy, color, life, maxLife: life, size, gravity });
+}
+
+// --- 2D-окклюзия луча дрона (пересечение лучей с прямоугольниками контейнеров) ---
+function getCrateOcclusionRect(c) {
+  // Точные границы 3D-рамы контейнера с учетом +0.2 м padding при рендере
+  return {
+    left: c.x - 72,
+    right: c.x + 72,
+    top: GROUND_Y - 128,
+    bottom: GROUND_Y + 4,
+  };
+}
+
+function raySegmentIntersectRect(x0, y0, x1, y1, rect) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  let tMin = 0;
+  let tMax = 1;
+
+  if (Math.abs(dx) < 1e-6) {
+    if (x0 < rect.left || x0 > rect.right) return null;
+  } else {
+    let tx1 = (rect.left - x0) / dx;
+    let tx2 = (rect.right - x0) / dx;
+    if (tx1 > tx2) { const tmp = tx1; tx1 = tx2; tx2 = tmp; }
+    tMin = Math.max(tMin, tx1);
+    tMax = Math.min(tMax, tx2);
+    if (tMin > tMax) return null;
+  }
+
+  if (Math.abs(dy) < 1e-6) {
+    if (y0 < rect.top || y0 > rect.bottom) return null;
+  } else {
+    let ty1 = (rect.top - y0) / dy;
+    let ty2 = (rect.bottom - y0) / dy;
+    if (ty1 > ty2) { const tmp = ty1; ty1 = ty2; ty2 = tmp; }
+    tMin = Math.max(tMin, ty1);
+    tMax = Math.min(tMax, ty2);
+    if (tMin > tMax) return null;
+  }
+
+  return tMin >= 0 && tMin <= 1 ? tMin : null;
+}
+
+function castRayAgainstCrates(x0, y0, x1, y1) {
+  let bestT = 1.0;
+  let hitCrate = false;
+  for (const c of crates) {
+    const rect = getCrateOcclusionRect(c);
+    const t = raySegmentIntersectRect(x0, y0, x1, y1, rect);
+    if (t !== null && t < bestT) {
+      bestT = t;
+      hitCrate = true;
+    }
+  }
+  return {
+    t: bestT,
+    x: x0 + (x1 - x0) * bestT,
+    y: y0 + (y1 - y0) * bestT,
+    hitCrate,
+  };
+}
+
+function getDroneLensPos(d) {
+  const hover = Math.sin(time * 4 + d.x * 0.01) * 6;
+  return {
+    x: d.x + d.dir * 26,
+    y: d.y + hover + 18,
+    hover,
+  };
+}
+
+function isPointInDroneCone(d, lens, px, py) {
+  if (py <= lens.y + 10 || py > GROUND_Y + 2) return false;
+  const frac = (py - lens.y) / (GROUND_Y - lens.y);
+  const leftGround = d.aimX - d.coneW * 0.5;
+  const rightGround = d.aimX + d.coneW * 0.5;
+  const leftAtY = lens.x + (leftGround - lens.x) * frac;
+  const rightAtY = lens.x + (rightGround - lens.x) * frac;
+  return px >= leftAtY && px <= rightAtY;
+}
+
+function isPointOccludedFromDrone(lens, px, py) {
+  const hit = castRayAgainstCrates(lens.x, lens.y, px, py);
+  return hit.hitCrate && hit.t < 0.995;
+}
+
+function isPlayerSeenByDrone(d) {
+  const lens = getDroneLensPos(d);
+  // При приседании [S] проверяем низкие точки (полностью в тени укрытия); стоя — силуэт выше крыши укрытия
+  const sampleYs = player.hiding
+    ? [GROUND_Y - 38, GROUND_Y - 62]
+    : [GROUND_Y - 132, GROUND_Y - 82];
+
+  for (const sy of sampleYs) {
+    if (isPointInDroneCone(d, lens, player.x, sy)) {
+      if (!isPointOccludedFromDrone(lens, player.x, sy)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 // --- Логика кадра ---
@@ -403,6 +658,87 @@ let lastTs = performance.now();
 function update(dt) {
   time += dt;
   shake = Math.max(0, shake - dt * 28);
+
+  // Короткий hitstop (~50 мс) при завершении взлома станции
+  if (hitstopTimer > 0) {
+    hitstopTimer = Math.max(0, hitstopTimer - dt);
+    return;
+  }
+
+  // Живой воздух: медленно дрейфующая пыль в конусах ламп
+  for (const m of dustMotes) {
+    m.x += (m.vx + Math.sin(time * 0.9 + m.phase) * 5) * dt;
+    m.y += m.vy * dt;
+    if (m.y > GROUND_Y - 12 || Math.abs(m.x - m.lampX) > 210) {
+      m.x = m.lampX + (Math.random() - 0.5) * 140;
+      m.y = 58 + Math.random() * 45;
+    }
+  }
+
+  // Редкие выбросы пара вверх из точек пола
+  for (const v of steamVents) {
+    if (v.active > 0) {
+      v.active -= dt;
+      if (Math.random() < dt * 18) {
+        spawnParticle(
+          v.x + (Math.random() - 0.5) * 14,
+          GROUND_Y - 2,
+          (Math.random() - 0.5) * 16,
+          -55 - Math.random() * 45,
+          "rgba(185, 212, 224, 0.24)",
+          0.95 + Math.random() * 0.45,
+          6 + Math.random() * 7,
+          -12
+        );
+      }
+    } else {
+      v.timer -= dt;
+      if (v.timer <= 0) {
+        v.active = 0.55 + Math.random() * 0.45;
+        v.timer = 2.8 + Math.random() * 3.4;
+      }
+    }
+  }
+
+  // Мерцающая 3-я лампа со вспышкой мелких искр и тихим треском
+  if (faultyLampState.flickerTimer > 0) {
+    faultyLampState.flickerTimer -= dt;
+    faultyLampState.brightness = Math.random() < 0.45 ? 0.14 : 0.95;
+    const flx = lamps[FAULTY_LAMP_INDEX];
+    if (Math.random() < dt * 26) {
+      spawnParticle(
+        flx + (Math.random() - 0.5) * 66,
+        56 + Math.random() * 10,
+        (Math.random() - 0.5) * 140,
+        35 + Math.random() * 80,
+        escapeMode ? "#ff9b70" : "#b8fbff",
+        0.28 + Math.random() * 0.25,
+        1.8 + Math.random() * 1.4,
+        320
+      );
+    }
+  } else {
+    faultyLampState.brightness = 1;
+    faultyLampState.cooldown -= dt;
+    if (faultyLampState.cooldown <= 0) {
+      faultyLampState.flickerTimer = 0.34 + Math.random() * 0.32;
+      faultyLampState.cooldown = 3.2 + Math.random() * 3.6;
+      const flx = lamps[FAULTY_LAMP_INDEX];
+      if (Math.abs(flx - (cameraX + canvas.width * 0.5)) < 820) {
+        AudioEngine.playSparkCrackle();
+      }
+    }
+  }
+
+  // Частицы обновляем всегда, чтобы искры/пар не замирали
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vy += (p.gravity || 0) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
 
   if (gameState !== "playing") return;
 
@@ -421,13 +757,23 @@ function update(dt) {
   player.vx += (targetVx - player.vx) * Math.min(1, dt * 12);
   player.x = Math.max(70, Math.min(door.open ? WORLD_WIDTH - 90 : door.x - 85, player.x + player.vx * dt));
 
-  // Проверка укрытия за контейнером
+  // Проверка укрытия за контейнером или в зоне его тени от дрона
   player.concealed = false;
   if (player.hiding) {
     for (const c of crates) {
-      if (player.x > c.x - c.w * 0.48 && player.x < c.x + c.w * 0.48) {
+      const rect = getCrateOcclusionRect(c);
+      if (player.x >= rect.left - 8 && player.x <= rect.right + 8) {
         player.concealed = true;
         break;
+      }
+    }
+    if (!player.concealed) {
+      for (const d of drones) {
+        const lens = getDroneLensPos(d);
+        if (isPointOccludedFromDrone(lens, player.x, GROUND_Y - 50)) {
+          player.concealed = true;
+          break;
+        }
       }
     }
   }
@@ -461,10 +807,11 @@ function update(dt) {
       }
       if (st.progress >= 1) {
         st.done = true;
-        shake = 8;
+        shake = 10;
+        hitstopTimer = 0.05; // 50 мс hitstop при завершении взлома
         AudioEngine.playPressureRelease();
-        for (let i = 0; i < 22; i++) {
-          spawnParticle(st.x, GROUND_Y - 120, (Math.random() - 0.5) * 220, -40 - Math.random() * 140, "#4ade4a", 0.7, 4);
+        for (let i = 0; i < 24; i++) {
+          spawnParticle(st.x, GROUND_Y - 120, (Math.random() - 0.5) * 240, -45 - Math.random() * 150, "#4ade4a", 0.72, 4, 180);
         }
       }
     } else if (st.progress > 0) {
@@ -486,30 +833,98 @@ function update(dt) {
   const wasDoorOpen = door.open;
   door.open = doneCount === stations.length;
   if (door.open && !wasDoorOpen) {
+    escapeMode = true;
+    escapeTimer = ESCAPE_DURATION;
+    sirenTimer = 0.35;
+    shake = Math.max(shake, 11);
     AudioEngine.playDoorOpen();
   }
 
-  // Патрульные дроны и проверка красного луча
-  let spotted = false;
-  for (const d of drones) {
-    d.x += d.dir * d.speed * dt;
-    if (d.x > d.maxX) { d.x = d.maxX; d.dir = -1; }
-    if (d.x < d.minX) { d.x = d.minX; d.dir = 1; }
+  // Фаза EMERGENCY ESCAPE: таймер герметизации + цикличная сирена
+  if (escapeMode) {
+    escapeTimer = Math.max(0, escapeTimer - dt);
+    sirenTimer -= dt;
+    if (sirenTimer <= 0) {
+      AudioEngine.playSirenPulse();
+      sirenTimer = 1.75;
+    }
+    if (escapeTimer <= 0) {
+      door.open = false;
+      gameState = "sealed";
+      shake = 14;
+      AudioEngine.playDoorSeal();
+      if (objectiveEl) {
+        objectiveEl.textContent = "ШЛЮЗ ГЕРМЕТИЗИРОВАН // 00.0s";
+      }
+      return;
+    }
+  }
 
-    const beamCenterX = d.x + d.dir * 65;
-    const inBeam = Math.abs(player.x - beamCenterX) < d.coneW * 0.46;
-    if (inBeam && !player.concealed) {
+  // Умные патрульные дроны: PATROL / SUSPICIOUS / ALERT + 2D-окклюзия луча
+  const speedMult = escapeMode ? 1.35 : 1.0;
+  let spotted = false;
+  let anySuspicious = false;
+
+  for (const d of drones) {
+    const seesPlayer = isPlayerSeenByDrone(d);
+
+    if (seesPlayer) {
       spotted = true;
+      d.state = "ALERT";
+      d.lastSeenX = player.x;
+      d.suspiciousTimer = 2.0;
+      d.hadContact = true;
+
+      // Ускоряемся в сторону цели
+      const dx = player.x - d.x;
+      if (Math.abs(dx) > 14) {
+        d.dir = dx > 0 ? 1 : -1;
+        const chaseSpeed = d.baseSpeed * 1.42 * speedMult;
+        d.x += d.dir * chaseSpeed * dt;
+        d.x = Math.max(Math.max(180, d.minX - 90), Math.min(Math.min(door.x - 120, d.maxX + 90), d.x));
+      }
+      d.aimX += (player.x - d.aimX) * Math.min(1, dt * 10);
+    } else {
+      // Если игрок засветился (alert > 0.15) и успел скрыться — переходим в SUSPICIOUS на 2 сек
+      if (d.state === "ALERT") {
+        if (player.alert > 0.15) {
+          d.state = "SUSPICIOUS";
+          d.suspiciousTimer = 2.0;
+        } else {
+          d.state = "PATROL";
+        }
+        d.hadContact = false;
+      }
+
+      if (d.state === "SUSPICIOUS") {
+        anySuspicious = true;
+        d.suspiciousTimer -= dt;
+        if (Math.abs(d.lastSeenX - d.x) > 10) {
+          d.dir = d.lastSeenX >= d.x ? 1 : -1;
+        }
+        const swayTarget = d.lastSeenX + Math.sin(time * 4.4 + d.minX) * 42;
+        d.aimX += (swayTarget - d.aimX) * Math.min(1, dt * 6);
+        if (d.suspiciousTimer <= 0) {
+          d.state = "PATROL";
+        }
+      } else {
+        d.state = "PATROL";
+        d.x += d.dir * d.baseSpeed * speedMult * dt;
+        if (d.x > d.maxX) { d.x = d.maxX; d.dir = -1; }
+        if (d.x < d.minX) { d.x = d.minX; d.dir = 1; }
+        const patrolAim = d.x + d.dir * 65;
+        d.aimX += (patrolAim - d.aimX) * Math.min(1, dt * 6);
+      }
     }
   }
 
   if (spotted) {
     player.alert = Math.min(1, player.alert + dt * 2.9);
-    shake = Math.max(shake, 4);
+    shake = Math.max(shake, 4 + player.alert * 4);
     alarmSoundTimer -= dt;
     if (alarmSoundTimer <= 0) {
       AudioEngine.playAlarmBeep(player.alert);
-      alarmSoundTimer = Math.max(0.11, 0.28 - player.alert * 0.17);
+      alarmSoundTimer = Math.max(0.085, 0.25 - player.alert * 0.17);
     }
     if (player.alert >= 1) {
       gameState = "caught";
@@ -517,13 +932,15 @@ function update(dt) {
       AudioEngine.playCaught();
     }
   } else {
-    player.alert = Math.max(0, player.alert - dt * 1.6);
+    player.alert = Math.max(0, player.alert - dt * 1.5);
     alarmSoundTimer = 0;
   }
 
   // Победа — вход в открытый шлюз
   if (door.open && Math.abs(player.x - door.x) < 55) {
     gameState = "won";
+    escapeMode = false;
+    if (objectiveEl) objectiveEl.classList.remove("escape-alert");
     AudioEngine.playWin();
   }
 
@@ -531,33 +948,33 @@ function update(dt) {
   const targetCam = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, player.x - canvas.width * 0.38));
   cameraX += (targetCam - cameraX) * Math.min(1, dt * 6);
 
-  // Частицы
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.life -= dt;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
-
   // HUD
-  if (player.concealed) {
-    statusEl.textContent = "СТАТУС: В УКРЫТИИ";
-    statusEl.style.color = "#5ceaea";
-  } else if (spotted) {
+  if (spotted) {
     statusEl.textContent = "СТАТУС: ОБНАРУЖЕН!";
-    statusEl.style.color = "#e62e2e";
+    statusEl.style.color = "#ff2222";
+  } else if (player.concealed) {
+    statusEl.textContent = anySuspicious ? "СТАТУС: В ТЕНИ (ПОИСК)" : "СТАТУС: В УКРЫТИИ";
+    statusEl.style.color = "#5ceaea";
   } else if (activeHack) {
     statusEl.textContent = "СТАТУС: СБРОС ДАВЛЕНИЯ...";
     statusEl.style.color = "#4ade4a";
+  } else if (anySuspicious) {
+    statusEl.textContent = "СТАТУС: ДРОН НАСТОРОЖЕ";
+    statusEl.style.color = "#f0c24b";
   } else {
     statusEl.textContent = "СТАТУС: АКТИВЕН";
     statusEl.style.color = "#4ade4a";
   }
 
-  objectiveEl.textContent = door.open
-    ? "ШЛЮЗ ОТКРЫТ — ПРОЙДИТЕ К ЭВАКУАЦИОННОЙ ДВЕРИ →"
-    : `ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [${doneCount} / ${stations.length}]`;
+  if (escapeMode) {
+    objectiveEl.classList.add("escape-alert");
+    objectiveEl.textContent = `АВАРИЙНЫЙ ПОБЕГ // ГЕРМЕТИЗАЦИЯ ЧЕРЕЗ ${escapeTimer.toFixed(1)}s →`;
+  } else {
+    objectiveEl.classList.remove("escape-alert");
+    objectiveEl.textContent = door.open
+      ? "ШЛЮЗ ОТКРЫТ — ПРОЙДИТЕ К ЭВАКУАЦИОННОЙ ДВЕРИ →"
+      : `ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [${doneCount} / ${stations.length}]`;
+  }
 }
 
 // --- Отрисовка ---
@@ -630,19 +1047,39 @@ function drawFloor() {
 }
 
 function drawLamps() {
-  for (const lx of lamps) {
-    const flicker = 0.88 + Math.sin(time * 5 + lx) * 0.06;
+  const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+
+  for (let idx = 0; idx < lamps.length; idx++) {
+    const lx = lamps[idx];
+    const baseFlicker = 0.88 + Math.sin(time * 5 + lx) * 0.06;
+    const faultMult = idx === FAULTY_LAMP_INDEX ? faultyLampState.brightness : 1;
+    const intensity = escapeMode ? emergencyPulse * faultMult : baseFlicker * faultMult;
+
     if (isReady("lamp")) {
       ctx.drawImage(sprites.lamp, lx - 76, 18, 152, 64);
+      if (escapeMode) {
+        // Красный аварийный оттенок на светящейся полосе лампы
+        ctx.fillStyle = `rgba(255, 36, 36, ${0.72 * intensity})`;
+        ctx.fillRect(lx - 54, 62, 108, 12);
+      } else if (idx === FAULTY_LAMP_INDEX && faultMult < 0.5) {
+        ctx.fillStyle = "rgba(8, 12, 16, 0.72)";
+        ctx.fillRect(lx - 54, 60, 108, 16);
+      }
     } else {
       ctx.fillStyle = "#263038";
       ctx.fillRect(lx - 54, 18, 108, 22);
-      ctx.fillStyle = "#5ceaea";
+      ctx.fillStyle = escapeMode ? "#ff2a2a" : "#5ceaea";
       ctx.fillRect(lx - 40, 38, 80, 5);
     }
+
     const cone = ctx.createRadialGradient(lx, 45, 10, lx, 250, 330);
-    cone.addColorStop(0, `rgba(110, 210, 225, ${0.14 * flicker})`);
-    cone.addColorStop(1, "rgba(110, 210, 225, 0)");
+    if (escapeMode) {
+      cone.addColorStop(0, `rgba(235, 36, 36, ${0.22 * intensity})`);
+      cone.addColorStop(1, "rgba(235, 36, 36, 0)");
+    } else {
+      cone.addColorStop(0, `rgba(110, 210, 225, ${0.14 * intensity})`);
+      cone.addColorStop(1, "rgba(110, 210, 225, 0)");
+    }
     ctx.fillStyle = cone;
     ctx.beginPath();
     ctx.moveTo(lx - 42, 42);
@@ -650,6 +1087,24 @@ function drawLamps() {
     ctx.lineTo(lx + 240, GROUND_Y);
     ctx.lineTo(lx - 240, GROUND_Y);
     ctx.closePath();
+    ctx.fill();
+  }
+
+  // Пылинки, медленно дрейфующие внутри световых конусов
+  for (const m of dustMotes) {
+    const frac = Math.max(0, Math.min(1, (m.y - 42) / (GROUND_Y - 42)));
+    const halfW = 42 + frac * 198;
+    const dist = Math.abs(m.x - m.lampX);
+    if (dist > halfW) continue;
+    const edgeFade = 1 - dist / halfW;
+    const isFaulty = m.lampX === lamps[FAULTY_LAMP_INDEX];
+    const lampAlpha = isFaulty ? faultyLampState.brightness : 1;
+    const alpha = (0.12 + 0.24 * edgeFade) * lampAlpha * (escapeMode ? emergencyPulse : 1);
+    ctx.fillStyle = escapeMode
+      ? `rgba(255, 120, 110, ${alpha})`
+      : `rgba(175, 232, 240, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -803,24 +1258,69 @@ function drawPlayer() {
 }
 
 function drawDrones() {
-  for (const d of drones) {
-    const hover = Math.sin(time * 4 + d.x * 0.01) * 6;
-    const beamTargetX = d.x + d.dir * 65;
+  const RAY_COUNT = 30;
 
-    const beamGrad = ctx.createLinearGradient(d.x, d.y, beamTargetX, GROUND_Y);
-    beamGrad.addColorStop(0, "rgba(230, 46, 46, 0.42)");
-    beamGrad.addColorStop(1, "rgba(230, 46, 46, 0.04)");
+  for (const d of drones) {
+    const lens = getDroneLensPos(d);
+    const hover = lens.hover;
+
+    // Цвет луча в зависимости от состояния ИИ: PATROL / SUSPICIOUS / ALERT
+    let rgb = "230, 46, 46";
+    let topAlpha = 0.42;
+    let botAlpha = 0.06;
+    if (d.state === "SUSPICIOUS") {
+      rgb = "240, 194, 75"; // #f0c24b
+      topAlpha = 0.44;
+      botAlpha = 0.08;
+    } else if (d.state === "ALERT") {
+      rgb = "255, 34, 34"; // #ff2222
+      const pulse = 0.82 + 0.18 * Math.sin(time * 24);
+      topAlpha = 0.56 * pulse;
+      botAlpha = 0.14 * pulse;
+    }
+
+    // 2D-окклюзия конуса сканера: 30 лучей от линзы дрона до GROUND_Y или границы контейнера
+    const hits = [];
+    for (let i = 0; i <= RAY_COUNT; i++) {
+      const f = i / RAY_COUNT;
+      const targetX = d.aimX - d.coneW * 0.5 + d.coneW * f;
+      hits.push(castRayAgainstCrates(lens.x, lens.y, targetX, GROUND_Y));
+    }
+
+    const beamGrad = ctx.createLinearGradient(lens.x, lens.y, d.aimX, GROUND_Y);
+    beamGrad.addColorStop(0, `rgba(${rgb}, ${topAlpha})`);
+    beamGrad.addColorStop(1, `rgba(${rgb}, ${botAlpha})`);
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(d.x - 10, d.y + 18 + hover);
-    ctx.lineTo(d.x + 10, d.y + 18 + hover);
-    ctx.lineTo(beamTargetX + d.coneW * 0.5, GROUND_Y);
-    ctx.lineTo(beamTargetX - d.coneW * 0.5, GROUND_Y);
+    ctx.moveTo(lens.x, lens.y);
+    for (const h of hits) {
+      ctx.lineTo(h.x, h.y);
+    }
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "rgba(230, 46, 46, 0.25)";
-    ctx.fillRect(beamTargetX - d.coneW * 0.48, GROUND_Y - 4, d.coneW * 0.96, 8);
+    // Подсветка пола только там, где луч реально дошёл до GROUND_Y (не перекрыт укрытием)
+    ctx.lineCap = "round";
+    for (let i = 0; i < hits.length - 1; i++) {
+      const a = hits[i];
+      const b = hits[i + 1];
+      if (!a.hitCrate && !b.hitCrate) {
+        ctx.strokeStyle = `rgba(${rgb}, ${d.state === "ALERT" ? 0.52 : 0.30})`;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(a.x, GROUND_Y);
+        ctx.lineTo(b.x, GROUND_Y);
+        ctx.stroke();
+      } else if (a.hitCrate && b.hitCrate && Math.abs(a.y - b.y) < 10) {
+        // Тонкий блик сканера на кромке укрытия
+        ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
 
     ctx.save();
     ctx.translate(d.x, d.y + hover);
@@ -835,13 +1335,80 @@ function drawDrones() {
       ctx.fillRect(-44, -24, 88, 44);
       ctx.fillStyle = "#475c6b";
       ctx.fillRect(-32, -32, 64, 14);
-      ctx.fillStyle = "#e62e2e";
+      ctx.fillStyle = d.state === "SUSPICIOUS" ? "#f0c24b" : "#ff2222";
       ctx.beginPath();
       ctx.arc(22, 6, 8, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
+
+    // Индикатор состояния над дроном (SUSPICIOUS / ALERT)
+    if (d.state === "SUSPICIOUS" || d.state === "ALERT") {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.fillStyle = d.state === "ALERT" ? "#ff2222" : "#f0c24b";
+      ctx.fillText(d.state === "ALERT" ? "[ ! ]" : "[ ? ]", d.x, d.y + hover - 48);
+      ctx.restore();
+    }
   }
+}
+
+function drawForegroundParallax() {
+  // Передний план со скоростью 1.25x для ощущения 2.5D-глубины (балки и провисающие кабели)
+  const shift = cameraX * 1.25;
+  const beamSpacing = 840;
+  const startIdx = Math.floor((shift - 200) / beamSpacing);
+  const endIdx = Math.ceil((shift + canvas.width + 200) / beamSpacing);
+
+  ctx.save();
+  // Провисающие потолочные кабели (темные силуэты)
+  ctx.strokeStyle = "rgba(5, 8, 11, 0.88)";
+  for (let i = startIdx - 1; i <= endIdx; i++) {
+    const x1 = i * beamSpacing - shift;
+    const x2 = (i + 1) * beamSpacing - shift;
+    const midX = (x1 + x2) * 0.5;
+    const sag1 = 44 + ((Math.abs(i * 37) % 3) * 14);
+    const sag2 = sag1 + 18;
+
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x1, -6);
+    ctx.quadraticCurveTo(midX, sag1, x2, -6);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 26, -4);
+    ctx.quadraticCurveTo(midX - 40, sag2, x2 - 22, -4);
+    ctx.stroke();
+  }
+
+  // Массивные темные промышленные вертикальные балки на переднем плане
+  for (let i = startIdx; i <= endIdx; i++) {
+    const bx = i * beamSpacing + 390 - shift;
+    const bw = 46;
+
+    // Основное тело балки
+    ctx.fillStyle = "rgba(6, 9, 12, 0.86)";
+    ctx.fillRect(bx, 0, bw, canvas.height);
+
+    // Внутренний продольный паз двутавра
+    ctx.fillStyle = "rgba(11, 16, 21, 0.72)";
+    ctx.fillRect(bx + 11, 0, bw - 22, canvas.height);
+
+    // Слабый холодный (или аварийный красный) блик на ребре балки
+    ctx.fillStyle = escapeMode ? "rgba(180, 35, 35, 0.16)" : "rgba(92, 145, 165, 0.13)";
+    ctx.fillRect(bx, 0, 2, canvas.height);
+    ctx.fillRect(bx + bw - 2, 0, 2, canvas.height);
+
+    // Заклепки / поперечные стяжки балки
+    ctx.fillStyle = "rgba(4, 6, 8, 0.92)";
+    for (let ry = 90; ry < canvas.height; ry += 155) {
+      ctx.fillRect(bx - 4, ry, bw + 8, 12);
+    }
+  }
+  ctx.restore();
 }
 
 function drawParticles() {
@@ -862,17 +1429,63 @@ function drawOverlay() {
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (gameState === "caught" || gameState === "won") {
-    ctx.fillStyle = "rgba(6, 9, 12, 0.78)";
+  // Аварийная красная пульсация краёв при EMERGENCY ESCAPE
+  if (escapeMode && gameState === "playing") {
+    const ePulse = 0.5 + 0.5 * Math.sin(time * 6.5);
+    const eVig = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 320, canvas.width / 2, canvas.height / 2, 760);
+    eVig.addColorStop(0, "rgba(230, 24, 24, 0)");
+    eVig.addColorStop(1, `rgba(210, 20, 20, ${0.14 + 0.16 * ePulse})`);
+    ctx.fillStyle = eVig;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Дублирующий компактный таймер эвакуации вверху кадра
+    ctx.save();
+    const boxW = 310;
+    const bx = canvas.width / 2 - boxW / 2;
+    ctx.fillStyle = "rgba(18, 6, 8, 0.84)";
+    ctx.fillRect(bx, 14, boxW, 34);
+    ctx.strokeStyle = `rgba(255, 42, 42, ${0.55 + 0.45 * ePulse})`;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, 14, boxW, 34);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ff3b3b";
+    ctx.font = "bold 16px Consolas, monospace";
+    ctx.fillText(`ГЕРМЕТИЗАЦИЯ ШЛЮЗА: ${escapeTimer.toFixed(1)}s`, canvas.width / 2, 36);
+    ctx.restore();
+  }
+
+  // Game Feel: красная виньетка + легкие glitch-полосы пропорционально player.alert
+  if (player.alert > 0.03 && gameState === "playing") {
+    const a = player.alert;
+    const alertVig = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 220, canvas.width / 2, canvas.height / 2, 720);
+    alertVig.addColorStop(0, "rgba(255, 20, 20, 0)");
+    alertVig.addColorStop(1, `rgba(230, 22, 22, ${0.58 * a})`);
+    ctx.fillStyle = alertVig;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Горизонтальные glitch-полосы помех сигнала
+    const barCount = Math.ceil(a * 7);
+    for (let i = 0; i < barCount; i++) {
+      if (Math.random() > 0.35 + a * 0.5) continue;
+      const gy = Math.random() * canvas.height;
+      const gh = 1.5 + Math.random() * (3 + a * 6);
+      ctx.fillStyle = Math.random() < 0.65
+        ? `rgba(255, 38, 38, ${0.12 + a * 0.24})`
+        : `rgba(92, 234, 234, ${0.08 + a * 0.14})`;
+      ctx.fillRect(0, gy, canvas.width, gh);
+    }
+  }
+
+  if (gameState === "caught" || gameState === "won" || gameState === "sealed") {
+    ctx.fillStyle = "rgba(6, 9, 12, 0.80)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.textAlign = "center";
     ctx.fillStyle = gameState === "won" ? "#4ade4a" : "#e62e2e";
-    ctx.font = "bold 42px Consolas, monospace";
-    ctx.fillText(
-      gameState === "won" ? "СЕКТОР 09 ПРОЙДЕН // KEF-934 ONLINE" : "ТРЕВОГА // ЮНИТ ОБНАРУЖЕН",
-      canvas.width / 2,
-      canvas.height / 2 - 12
-    );
+    ctx.font = "bold 40px Consolas, monospace";
+    let title = "ТРЕВОГА // ЮНИТ ОБНАРУЖЕН";
+    if (gameState === "won") title = "СЕКТОР 09 ПРОЙДЕН // KEF-934 ONLINE";
+    if (gameState === "sealed") title = "ШЛЮЗ ГЕРМЕТИЗИРОВАН // ВРЕМЯ ВЫШЛО";
+    ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 12);
     ctx.fillStyle = "#c8d3dc";
     ctx.font = "18px Consolas, monospace";
     ctx.fillText("Нажми [R] для перезапуска", canvas.width / 2, canvas.height / 2 + 34);
@@ -904,6 +1517,7 @@ function loop(ts) {
   drawParticles();
   ctx.restore();
 
+  drawForegroundParallax();
   drawOverlay();
   ctx.restore();
 

@@ -49,6 +49,20 @@ body {
 .hud-center {
   color: #f0c24b;
   font-weight: bold;
+  transition: color 0.15s ease;
+}
+
+.hud-center.escape-alert {
+  color: #ff3b3b;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px rgba(255, 42, 42, 0.75);
+  animation: escape-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes escape-pulse {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
 }
 
 .hud-right span {
