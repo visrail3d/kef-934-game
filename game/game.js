@@ -2,6 +2,7 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status-text");
 const objectiveEl = document.getElementById("objective-text");
+const muteBtn = document.getElementById("mute-btn");
 
 const PPM = 128; // 128 pixels = 1 meter (единый масштаб с Blender SKILL.md)
 const WORLD_WIDTH = 2800;
@@ -33,11 +34,311 @@ function isReady(key) {
   return img && img.complete && img.naturalWidth > 0;
 }
 
+// --- Процедурный звук (Web Audio API) ---
+const AudioEngine = (() => {
+  let actx = null;
+  let masterGain = null;
+  let noiseBuffer = null;
+  let unlocked = false;
+  let muted = false;
+
+  function updateMuteUI() {
+    if (!muteBtn) return;
+    muteBtn.textContent = muted ? "[M] ЗВУК: ВЫКЛ" : "[M] ЗВУК: ВКЛ";
+    muteBtn.classList.toggle("muted", muted);
+  }
+
+  function createNoiseBuffer(context) {
+    const length = context.sampleRate * 2;
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  function startAmbientHum() {
+    const humGain = actx.createGain();
+    humGain.gain.value = 0.11;
+
+    const lp = actx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 135;
+
+    const osc1 = actx.createOscillator();
+    osc1.type = "sine";
+    osc1.frequency.value = 55;
+
+    const osc2 = actx.createOscillator();
+    osc2.type = "triangle";
+    osc2.frequency.value = 82.4;
+
+    const osc2Gain = actx.createGain();
+    osc2Gain.gain.value = 0.25;
+
+    osc1.connect(lp);
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(lp);
+    lp.connect(humGain);
+    humGain.connect(masterGain);
+
+    // Тихий фоновый поток вентиляции
+    const ventSrc = actx.createBufferSource();
+    ventSrc.buffer = noiseBuffer;
+    ventSrc.loop = true;
+
+    const ventFilter = actx.createBiquadFilter();
+    ventFilter.type = "bandpass";
+    ventFilter.frequency.value = 260;
+    ventFilter.Q.value = 1.6;
+
+    const ventGain = actx.createGain();
+    ventGain.gain.value = 0.025;
+
+    ventSrc.connect(ventFilter);
+    ventFilter.connect(ventGain);
+    ventGain.connect(masterGain);
+
+    osc1.start();
+    osc2.start();
+    ventSrc.start();
+  }
+
+  function unlock() {
+    if (unlocked) {
+      if (actx && actx.state === "suspended") actx.resume();
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      actx = new AudioCtx();
+      masterGain = actx.createGain();
+      masterGain.gain.value = muted ? 0 : 0.72;
+      masterGain.connect(actx.destination);
+      noiseBuffer = createNoiseBuffer(actx);
+      startAmbientHum();
+      unlocked = true;
+    } catch (_) {
+      // Игнорируем ограничения браузера
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    unlock();
+    if (masterGain && actx) {
+      masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, actx.currentTime, 0.03);
+    }
+    updateMuteUI();
+  }
+
+  function playHackPulse(progress) {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type = "triangle";
+    const baseFreq = 500 + progress * 340;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.045);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
+  function playPressureRelease() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+
+    // Пневматическое шипение сброса давления
+    const hiss = actx.createBufferSource();
+    hiss.buffer = noiseBuffer;
+    const bp = actx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2400, now);
+    bp.frequency.exponentialRampToValueAtTime(520, now + 0.55);
+    bp.Q.value = 1.2;
+
+    const hGain = actx.createGain();
+    hGain.gain.setValueAtTime(0.001, now);
+    hGain.gain.linearRampToValueAtTime(0.24, now + 0.03);
+    hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+    hiss.connect(bp);
+    bp.connect(hGain);
+    hGain.connect(masterGain);
+    hiss.start(now);
+    hiss.stop(now + 0.6);
+
+    // Подтверждающий двухтональный сигнал станции
+    [660, 990].forEach((freq, idx) => {
+      const t = now + 0.06 + idx * 0.09;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.13, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  function playAlarmBeep(alertLevel) {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const lp = actx.createBiquadFilter();
+    const g = actx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(860 + alertLevel * 440, now);
+    lp.type = "lowpass";
+    lp.frequency.value = 2100;
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.09 + alertLevel * 0.06, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  function playDoorOpen() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+
+    // Тяжелый низкий ход створок шлюза
+    const rumble = actx.createOscillator();
+    const rGain = actx.createGain();
+    rumble.type = "sawtooth";
+    rumble.frequency.setValueAtTime(92, now);
+    rumble.frequency.exponentialRampToValueAtTime(42, now + 0.85);
+
+    const lp = actx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 180;
+
+    rGain.gain.setValueAtTime(0.001, now);
+    rGain.gain.linearRampToValueAtTime(0.26, now + 0.08);
+    rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+    rumble.connect(lp);
+    lp.connect(rGain);
+    rGain.connect(masterGain);
+    rumble.start(now);
+    rumble.stop(now + 0.92);
+
+    // Пневматический выдох шлюза
+    const air = actx.createBufferSource();
+    air.buffer = noiseBuffer;
+    const bp = actx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1100, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 0.75);
+    const aGain = actx.createGain();
+    aGain.gain.setValueAtTime(0.001, now);
+    aGain.gain.linearRampToValueAtTime(0.16, now + 0.05);
+    aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+    air.connect(bp);
+    bp.connect(aGain);
+    aGain.connect(masterGain);
+    air.start(now);
+    air.stop(now + 0.8);
+
+    // Сигнал разблокировки
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const t = now + 0.12 + idx * 0.08;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
+
+  function playCaught() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.45);
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  }
+
+  function playWin() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+      const t = now + idx * 0.09;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.45);
+    });
+  }
+
+  updateMuteUI();
+  return {
+    unlock,
+    toggleMute,
+    playHackPulse,
+    playPressureRelease,
+    playAlarmBeep,
+    playDoorOpen,
+    playCaught,
+    playWin,
+  };
+})();
+
+if (muteBtn) {
+  muteBtn.addEventListener("click", () => {
+    AudioEngine.toggleMute();
+    muteBtn.blur();
+  });
+}
+
 // --- Управление ---
 const keys = {};
 window.addEventListener("keydown", (e) => {
+  AudioEngine.unlock();
   keys[e.code] = true;
   if (e.code === "KeyR") resetLevel();
+  if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
@@ -45,11 +346,15 @@ window.addEventListener("keyup", (e) => {
 
 // --- Состояние уровня ---
 let player, stations, crates, drones, door, lamps, particles, cameraX, time, gameState, shake;
+let hackSoundTimer = 0;
+let alarmSoundTimer = 0;
 
 function resetLevel() {
   time = 0;
   shake = 0;
   cameraX = 0;
+  hackSoundTimer = 0;
+  alarmSoundTimer = 0;
   gameState = "playing"; // playing | caught | won
   particles = [];
 
@@ -129,6 +434,7 @@ function update(dt) {
 
   // Взаимодействие со станциями KEF-934
   let activeHack = false;
+  let activeHackProgress = 0;
   for (const st of stations) {
     if (st.done) {
       if (Math.random() < dt * 7) {
@@ -141,6 +447,7 @@ function update(dt) {
     if (near && interact && !player.hiding) {
       activeHack = true;
       st.progress = Math.min(1, st.progress + dt * 0.48);
+      activeHackProgress = st.progress;
       if (Math.random() < dt * 28) {
         spawnParticle(
           st.x + (Math.random() - 0.5) * 40,
@@ -155,6 +462,7 @@ function update(dt) {
       if (st.progress >= 1) {
         st.done = true;
         shake = 8;
+        AudioEngine.playPressureRelease();
         for (let i = 0; i < 22; i++) {
           spawnParticle(st.x, GROUND_Y - 120, (Math.random() - 0.5) * 220, -40 - Math.random() * 140, "#4ade4a", 0.7, 4);
         }
@@ -164,8 +472,22 @@ function update(dt) {
     }
   }
 
+  if (activeHack) {
+    hackSoundTimer -= dt;
+    if (hackSoundTimer <= 0) {
+      AudioEngine.playHackPulse(activeHackProgress);
+      hackSoundTimer = 0.15;
+    }
+  } else {
+    hackSoundTimer = 0;
+  }
+
   const doneCount = stations.filter((s) => s.done).length;
+  const wasDoorOpen = door.open;
   door.open = doneCount === stations.length;
+  if (door.open && !wasDoorOpen) {
+    AudioEngine.playDoorOpen();
+  }
 
   // Патрульные дроны и проверка красного луча
   let spotted = false;
@@ -184,17 +506,25 @@ function update(dt) {
   if (spotted) {
     player.alert = Math.min(1, player.alert + dt * 2.9);
     shake = Math.max(shake, 4);
+    alarmSoundTimer -= dt;
+    if (alarmSoundTimer <= 0) {
+      AudioEngine.playAlarmBeep(player.alert);
+      alarmSoundTimer = Math.max(0.11, 0.28 - player.alert * 0.17);
+    }
     if (player.alert >= 1) {
       gameState = "caught";
       shake = 12;
+      AudioEngine.playCaught();
     }
   } else {
     player.alert = Math.max(0, player.alert - dt * 1.6);
+    alarmSoundTimer = 0;
   }
 
   // Победа — вход в открытый шлюз
   if (door.open && Math.abs(player.x - door.x) < 55) {
     gameState = "won";
+    AudioEngine.playWin();
   }
 
   // Камера
@@ -257,12 +587,21 @@ function drawBackground() {
       ctx.fillRect(x, GROUND_Y - 120, wallTileW, 12);
     }
   }
+
+  // Мягкая темная атмосферная дымка для отделения фона от переднего плана
+  const hazeGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  hazeGrad.addColorStop(0, "rgba(9, 13, 17, 0.44)");
+  hazeGrad.addColorStop(0.55, "rgba(9, 13, 17, 0.36)");
+  hazeGrad.addColorStop(1, "rgba(9, 13, 17, 0.45)");
+  ctx.fillStyle = hazeGrad;
+  ctx.fillRect(0, 0, canvas.width, GROUND_Y);
 }
 
 function drawFloor() {
   const tileW = 256;
   const startX = Math.floor(cameraX / tileW) * tileW;
-  for (let x = startX; x < cameraX + canvas.width + tileW; x += tileW) {
+  const endX = cameraX + canvas.width + tileW;
+  for (let x = startX; x < endX; x += tileW) {
     if (isReady("floor")) {
       ctx.drawImage(sprites.floor, x, GROUND_Y - 8, tileW, 108);
     } else {
@@ -274,6 +613,20 @@ function drawFloor() {
       ctx.fillRect(x + 30, GROUND_Y + 22, tileW - 60, 12);
     }
   }
+
+  // Легкий затемняющий градиент по стыку верха пола и кромке, смягчающий переходы между тайлами
+  const floorTopGrad = ctx.createLinearGradient(0, GROUND_Y - 10, 0, GROUND_Y + 26);
+  floorTopGrad.addColorStop(0, "rgba(7, 10, 13, 0.58)");
+  floorTopGrad.addColorStop(0.42, "rgba(7, 10, 13, 0.22)");
+  floorTopGrad.addColorStop(1, "rgba(7, 10, 13, 0)");
+  ctx.fillStyle = floorTopGrad;
+  ctx.fillRect(startX, GROUND_Y - 10, endX - startX, 36);
+
+  const floorBotGrad = ctx.createLinearGradient(0, GROUND_Y + 56, 0, canvas.height);
+  floorBotGrad.addColorStop(0, "rgba(6, 9, 12, 0)");
+  floorBotGrad.addColorStop(1, "rgba(6, 9, 12, 0.55)");
+  ctx.fillStyle = floorBotGrad;
+  ctx.fillRect(startX, GROUND_Y + 56, endX - startX, canvas.height - (GROUND_Y + 56));
 }
 
 function drawLamps() {
@@ -301,6 +654,21 @@ function drawLamps() {
   }
 }
 
+function drawContactShadow(x, y, rx, ry, alpha = 0.6) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const grad = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+  grad.addColorStop(0, `rgba(0, 0, 0, ${alpha})`);
+  grad.addColorStop(0.55, `rgba(0, 0, 0, ${alpha * 0.55})`);
+  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawStations() {
   for (const st of stations) {
     const drawH = st.h;
@@ -309,8 +677,10 @@ function drawStations() {
     if (isReady("station")) {
       const img = sprites.station;
       drawW = drawH * (img.naturalWidth / img.naturalHeight);
+      drawContactShadow(st.x, GROUND_Y + 2, drawW * 0.44, 11, 0.62);
       ctx.drawImage(img, st.x - drawW / 2, GROUND_Y - drawH + 6, drawW, drawH);
     } else {
+      drawContactShadow(st.x, GROUND_Y + 2, 78, 10, 0.55);
       ctx.fillStyle = "#475c6b";
       ctx.fillRect(st.x - 68, GROUND_Y - 250, 136, 250);
       ctx.fillStyle = "#c8c4ba";
@@ -365,8 +735,10 @@ function drawDoor() {
   if (isReady(key)) {
     const img = sprites[key];
     const w = door.h * (img.naturalWidth / img.naturalHeight);
-    ctx.drawImage(img, door.x - w / 2, GROUND_Y - door.h, w, door.h);
+    drawContactShadow(door.x, GROUND_Y + 2, w * 0.46, 10, 0.55);
+    ctx.drawImage(img, door.x - w / 2, GROUND_Y - door.h + 12, w, door.h);
   } else {
+    drawContactShadow(door.x, GROUND_Y + 2, door.w * 0.46, 10, 0.5);
     ctx.fillStyle = "#2b353e";
     ctx.fillRect(door.x - door.w / 2, GROUND_Y - door.h, door.w, door.h);
     ctx.fillStyle = door.open ? "#091815" : "#475c6b";
@@ -381,8 +753,10 @@ function drawCrates() {
     if (isReady("crate")) {
       const img = sprites.crate;
       const w = c.h * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, c.x - w / 2, GROUND_Y - c.h + 4, w, c.h);
+      drawContactShadow(c.x, GROUND_Y + 2, w * 0.46, 10, 0.62);
+      ctx.drawImage(img, c.x - w / 2, GROUND_Y - c.h + 12, w, c.h);
     } else {
+      drawContactShadow(c.x, GROUND_Y + 2, c.w * 0.48, 10, 0.55);
       ctx.fillStyle = "#3a4954";
       ctx.fillRect(c.x - c.w / 2, GROUND_Y - c.h, c.w, c.h);
       ctx.fillStyle = "#1c2227";
@@ -397,7 +771,9 @@ function drawPlayer() {
   const bob = Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
   const tilt = (player.vx / 275) * 0.08;
   const spriteKey = player.hiding ? "playerHide" : "playerIdle";
-  const drawH = player.hiding ? 86 : 132;
+  const drawH = player.hiding ? 91 : 132;
+
+  drawContactShadow(player.x, GROUND_Y + 2, player.hiding ? 54 : 50, 9, 0.65);
 
   ctx.save();
   ctx.translate(player.x, GROUND_Y + bob);
@@ -407,7 +783,7 @@ function drawPlayer() {
   if (isReady(spriteKey)) {
     const img = sprites[spriteKey];
     const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.drawImage(img, -drawW / 2, -drawH + 11, drawW, drawH);
   } else {
     ctx.fillStyle = "#1a1d20";
     ctx.fillRect(-34, -22, 68, 22);
@@ -518,13 +894,13 @@ function loop(ts) {
 
   ctx.save();
   ctx.translate(-cameraX, 0);
+  drawFloor();
   drawLamps();
   drawDoor();
   drawStations();
   drawPlayer();
   drawCrates();
   drawDrones();
-  drawFloor();
   drawParticles();
   ctx.restore();
 

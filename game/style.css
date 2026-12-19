@@ -55,6 +55,29 @@ body {
   color: #7d8e9c;
 }
 
+.hud-btn {
+  background: #162028;
+  color: #5ceaea;
+  border: 1px solid #2c3d4a;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.hud-btn:hover {
+  background: #1d2b36;
+  border-color: #5ceaea;
+}
+
+.hud-btn.muted {
+  color: #7d8e9c;
+  border-color: #26323c;
+  background: #10151a;
+}
+
 canvas {
   display: block;
   width: 100%;
