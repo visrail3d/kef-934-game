@@ -149,6 +149,12 @@ body {
   background: #221c10;
 }
 
+.hud-btn.paused-active {
+  color: #f0c24b;
+  border-color: #f0c24b;
+  background: #262010;
+}
+
 .canvas-stage {
   position: relative;
   width: 100%;
@@ -273,6 +279,33 @@ body {
   background: #5ceaea;
   color: #081016;
   box-shadow: 0 0 26px rgba(92, 234, 234, 0.55);
+}
+
+.terminal-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.terminal-btn.secondary-btn {
+  background: rgba(24, 30, 36, 0.92);
+  color: #c8d3dc;
+  border-color: #4b6170;
+  box-shadow: none;
+}
+
+.terminal-btn.secondary-btn:hover,
+.terminal-btn.secondary-btn:active {
+  background: #364957;
+  color: #ffffff;
+  border-color: #87a6ba;
+  box-shadow: 0 0 14px rgba(135, 166, 186, 0.35);
+}
+
+.pause-keys {
+  margin: 14px 0 20px;
 }
 
 .result-stats {

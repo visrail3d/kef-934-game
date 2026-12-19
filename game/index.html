@@ -25,6 +25,7 @@
         <span class="key-hint">A / D — ХОД</span>
         <span class="key-hint">S — УКРЫТИЕ</span>
         <span class="key-hint">E / SPACE — ВЗЛОМ</span>
+        <button id="pause-btn" class="hud-btn" type="button">[P] ПАУЗА</button>
         <button id="restart-btn" class="hud-btn" type="button">[R] РЕСТАРТ</button>
         <button id="render-mode-btn" class="hud-btn" type="button">[N] РЕЖИМ: LIT 2.5D</button>
         <button id="mute-btn" class="hud-btn" type="button">[M] ЗВУК: ВКЛ</button>
@@ -51,6 +52,26 @@
             <span><b>N</b> — свет / нормали</span>
           </div>
           <button id="start-btn" class="terminal-btn" type="button">[ ЗАПУСК СИСТЕМЫ ]</button>
+        </div>
+      </div>
+
+      <!-- Оверлей паузы -->
+      <div class="terminal-overlay hidden" id="pause-overlay">
+        <div class="terminal-card pause-card">
+          <div class="terminal-meta">STANDBY MODE // UNIT SV-09</div>
+          <h2 class="terminal-title">СИСТЕМА НА ПАУЗЕ // KEF-934</h2>
+          <div class="terminal-keys pause-keys">
+            <span><b>A / D</b> — движение</span>
+            <span><b>S</b> — укрытие</span>
+            <span><b>E</b> — взлом + <b>SPACE</b> импульс</span>
+            <span><b>N</b> — свет / нормали</span>
+            <span><b>M</b> — звук</span>
+            <span><b>P / ESC</b> — пауза</span>
+          </div>
+          <div class="terminal-actions">
+            <button id="resume-btn" class="terminal-btn" type="button">[ ПРОДОЛЖИТЬ ]</button>
+            <button id="pause-restart-btn" class="terminal-btn secondary-btn" type="button">[ РЕСТАРТ ]</button>
+          </div>
         </div>
       </div>
 

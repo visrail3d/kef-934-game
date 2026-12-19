@@ -6,9 +6,13 @@ const objectiveEl = document.getElementById("objective-text");
 const muteBtn = document.getElementById("mute-btn");
 const renderModeBtn = document.getElementById("render-mode-btn");
 const restartBtn = document.getElementById("restart-btn");
+const pauseBtn = document.getElementById("pause-btn");
 
 const titleOverlay = document.getElementById("title-overlay");
 const startBtn = document.getElementById("start-btn");
+const pauseOverlay = document.getElementById("pause-overlay");
+const resumeBtn = document.getElementById("resume-btn");
+const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const resultOverlay = document.getElementById("result-overlay");
 const resultMeta = document.getElementById("result-meta");
 const resultTitle = document.getElementById("result-title");
@@ -219,8 +223,23 @@ const AudioEngine = (() => {
     unlock();
     if (masterGain && actx) {
       masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, actx.currentTime, 0.03);
+      if (isPaused && actx.state === "running") {
+        actx.suspend().catch(() => {});
+      }
     }
     updateMuteUI();
+  }
+
+  function pauseAudio() {
+    if (actx && actx.state === "running") {
+      actx.suspend().catch(() => {});
+    }
+  }
+
+  function resumeAudio() {
+    if (actx && actx.state === "suspended" && !muted) {
+      actx.resume().catch(() => {});
+    }
   }
 
   function playHackPulse(progress) {
@@ -537,6 +556,8 @@ const AudioEngine = (() => {
   return {
     unlock,
     toggleMute,
+    pauseAudio,
+    resumeAudio,
     playHackPulse,
     playPressureRelease,
     playAlarmBeep,
@@ -558,9 +579,33 @@ if (muteBtn) {
   });
 }
 
+if (pauseBtn) {
+  pauseBtn.addEventListener("click", () => {
+    togglePause();
+    pauseBtn.blur();
+  });
+}
+
+if (resumeBtn) {
+  resumeBtn.addEventListener("click", () => {
+    setPaused(false);
+    resumeBtn.blur();
+  });
+}
+
+if (pauseRestartBtn) {
+  pauseRestartBtn.addEventListener("click", () => {
+    AudioEngine.unlock();
+    setPaused(false);
+    resetLevel(false);
+    pauseRestartBtn.blur();
+  });
+}
+
 if (restartBtn) {
   restartBtn.addEventListener("click", () => {
     AudioEngine.unlock();
+    setPaused(false);
     resetLevel(false);
     restartBtn.blur();
   });
@@ -629,6 +674,24 @@ if (retryBtn) {
 }
 
 window.addEventListener("keydown", (e) => {
+  // Переключение паузы доступно только во время активного геймплея (любая раскладка)
+  if ((e.code === "Escape" || e.code === "KeyP") && !e.repeat) {
+    if (gameState === "playing") {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+  }
+
+  if (isPaused) {
+    if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
+    if (e.code === "KeyR" && !e.repeat) {
+      setPaused(false);
+      resetLevel(false);
+    }
+    return;
+  }
+
   AudioEngine.unlock();
   keys[e.code] = true;
 
@@ -659,9 +722,18 @@ window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
 });
 
+// Автопауза при сворачивании вкладки или переключении окна
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && gameState === "playing" && !isPaused) {
+    setPaused(true);
+  }
+});
+
 // --- Состояние уровня ---
 let player, stations, crates, drones, door, lamps, particles, dustMotes, steamVents;
 let cameraX, camLookAhead, time, runTime, alertCount, gameState, shake;
+let isPaused = false;
+let lastTs = performance.now();
 let hackSoundTimer = 0;
 let alarmSoundTimer = 0;
 let hitstopTimer = 0;
@@ -669,6 +741,45 @@ let escapeMode = false;
 let escapeTimer = 18.0;
 let sirenTimer = 0;
 let faultyLampState = { cooldown: 2.6, flickerTimer: 0, brightness: 1 };
+
+function clearHeldInputs() {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  touchInput.left = false;
+  touchInput.right = false;
+  touchInput.hide = false;
+  touchInput.hack = false;
+  [touchLeftBtn, touchRightBtn, touchHideBtn, touchHackBtn].forEach((b) => {
+    if (b) b.classList.remove("active");
+  });
+}
+
+function setPaused(paused) {
+  if (paused && gameState !== "playing") return;
+  if (isPaused === paused) return;
+
+  isPaused = paused;
+  if (pauseOverlay) {
+    pauseOverlay.classList.toggle("hidden", !isPaused);
+  }
+  if (pauseBtn) {
+    pauseBtn.classList.toggle("paused-active", isPaused);
+    pauseBtn.textContent = isPaused ? "[P] ПРОДОЛЖИТЬ" : "[P] ПАУЗА";
+  }
+
+  if (isPaused) {
+    clearHeldInputs();
+    AudioEngine.pauseAudio();
+  } else {
+    // Сброс метки времени, чтобы не было скачка deltaTime после паузы
+    lastTs = performance.now();
+    AudioEngine.resumeAudio();
+  }
+}
+
+function togglePause() {
+  if (gameState !== "playing") return;
+  setPaused(!isPaused);
+}
 
 const ESCAPE_DURATION = 18.0;
 const FAULTY_LAMP_INDEX = 2; // 3-я лампа по счету
@@ -785,6 +896,14 @@ function initAmbientWorld() {
 }
 
 function resetLevel(showTitle = false) {
+  isPaused = false;
+  if (pauseOverlay) pauseOverlay.classList.add("hidden");
+  if (pauseBtn) {
+    pauseBtn.classList.remove("paused-active");
+    pauseBtn.textContent = "[P] ПАУЗА";
+  }
+  lastTs = performance.now();
+
   time = 0;
   runTime = 0;
   alertCount = 0;
@@ -801,10 +920,10 @@ function resetLevel(showTitle = false) {
   gameState = showTitle ? "title" : "playing"; // title | playing | caught | won | sealed
   particles = [];
 
-  touchInput.left = false;
-  touchInput.right = false;
-  touchInput.hide = false;
-  touchInput.hack = false;
+  clearHeldInputs();
+  if (!showTitle) {
+    AudioEngine.resumeAudio();
+  }
   if (touchImpulseBtn) touchImpulseBtn.classList.remove("ready");
 
   if (titleOverlay) titleOverlay.classList.toggle("hidden", !showTitle);
@@ -1083,8 +1202,6 @@ function isPlayerSeenByDrone(d) {
 }
 
 // --- Логика кадра ---
-let lastTs = performance.now();
-
 function update(dt) {
   time += dt;
   shake = Math.max(0, shake - dt * 28);
@@ -2469,7 +2586,14 @@ function drawOverlay() {
 }
 
 function loop(ts) {
-  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  if (isPaused) {
+    // Замораживаем логику и сдвигаем lastTs, сохраняя последний кадр на экране без скачка dt
+    lastTs = ts;
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
   lastTs = ts;
 
   update(dt);
