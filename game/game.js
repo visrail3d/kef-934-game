@@ -552,11 +552,11 @@ function spawnParticle(x, y, vx, vy, color, life, size, gravity = 0) {
 
 // --- 2D-окклюзия луча дрона (пересечение лучей с прямоугольниками контейнеров) ---
 function getCrateOcclusionRect(c) {
-  // Точные границы 3D-рамы контейнера с учетом +0.2 м padding при рендере
+  // Точные границы видимой чёрной рамы PROP_CoverCrate.png (с учётом +12 px посадки и ~15 px верхнего прозрачного padding)
   return {
-    left: c.x - 72,
-    right: c.x + 72,
-    top: GROUND_Y - 128,
+    left: c.x - 71,
+    right: c.x + 71,
+    top: GROUND_Y - c.h + 27, // GROUND_Y - 121: ровно по верхней кромке чёрной рамы без зазора
     bottom: GROUND_Y + 4,
   };
 }
