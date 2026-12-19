@@ -308,6 +308,14 @@ body {
   margin: 14px 0 20px;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
+.pause-card .terminal-title {
+  font-size: clamp(18px, 2.6vw, 30px);
+}
+
 .result-stats {
   display: flex;
   justify-content: center;
