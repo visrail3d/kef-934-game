@@ -2,34 +2,97 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KEF-934 // SECTOR 09</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230b1015'/%3E%3Crect x='2' y='2' width='28' height='28' rx='3' fill='none' stroke='%232e4454' stroke-width='2'/%3E%3Crect x='9' y='9' width='14' height='14' rx='2' fill='%235ceaea'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%230b1015'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="portrait-hint" id="portrait-hint">
+    ⟳ Поверните экран горизонтально для лучшего обзора
+  </div>
+
   <div class="frame">
     <div class="hud">
       <div class="hud-left">
         <span class="tag">UNIT // SV-09</span>
-        <span id="status-text" class="status">СТАТУС: АКТИВЕН</span>
+        <span id="status-text" class="status">СТАТУС: ОЖИДАНИЕ</span>
       </div>
       <div class="hud-center" id="objective-text">
         ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [0 / 2]
       </div>
       <div class="hud-right">
-        <span>A / D — ДВИЖЕНИЕ</span>
-        <span>S — СКРЫТЬСЯ</span>
-        <span>E — СБРОС ДАВЛЕНИЯ</span>
-        <span>R — РЕСТАРТ</span>
+        <span class="key-hint">A / D — ХОД</span>
+        <span class="key-hint">S — УКРЫТИЕ</span>
+        <span class="key-hint">E / SPACE — ВЗЛОМ</span>
+        <button id="restart-btn" class="hud-btn" type="button">[R] РЕСТАРТ</button>
         <button id="render-mode-btn" class="hud-btn" type="button">[N] РЕЖИМ: LIT 2.5D</button>
         <button id="mute-btn" class="hud-btn" type="button">[M] ЗВУК: ВКЛ</button>
       </div>
     </div>
-    <div class="canvas-stage">
+
+    <div class="canvas-stage" id="canvas-stage">
       <canvas id="glCanvas" width="1280" height="640"></canvas>
       <canvas id="gameCanvas" width="1280" height="640"></canvas>
+
+      <!-- Стартовый терминал KEF-934 -->
+      <div class="terminal-overlay" id="title-overlay">
+        <div class="terminal-card">
+          <div class="terminal-meta">TERMINAL LINK // SECTOR 09 // UNIT SV-09</div>
+          <h1 class="terminal-title">KEF-934 // SECTOR 09</h1>
+          <p class="terminal-brief">
+            Перезапусти 2 станции сброса давления, скрываясь от сканеров дронов за контейнерами.<br />
+            После разблокировки прорвись к эвакуационному шлюзу до его герметизации.
+          </p>
+          <div class="terminal-keys">
+            <span><b>A / D</b> — движение</span>
+            <span><b>S</b> — укрытие</span>
+            <span><b>E</b> — взлом + <b>SPACE</b> импульс</span>
+            <span><b>N</b> — свет / нормали</span>
+          </div>
+          <button id="start-btn" class="terminal-btn" type="button">[ ЗАПУСК СИСТЕМЫ ]</button>
+        </div>
+      </div>
+
+      <!-- Карточка итогов / поражения -->
+      <div class="terminal-overlay hidden" id="result-overlay">
+        <div class="terminal-card result-card">
+          <div class="terminal-meta" id="result-meta">MISSION LOG // SECTOR 09</div>
+          <h2 class="terminal-title" id="result-title">СЕКТОР 09 ПРОЙДЕН</h2>
+          <p class="terminal-brief" id="result-subtitle">Станции KEF-934 выведены в штатный режим.</p>
+          <div class="result-stats" id="result-stats">
+            <div class="stat-box">
+              <span class="stat-label">ВРЕМЯ</span>
+              <span class="stat-val" id="stat-time">00.0s</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">ТРЕВОГИ</span>
+              <span class="stat-val" id="stat-alerts">0</span>
+            </div>
+            <div class="stat-box rank-box">
+              <span class="stat-label">РАНГ</span>
+              <span class="stat-rank" id="stat-rank">S</span>
+            </div>
+          </div>
+          <button id="retry-btn" class="terminal-btn" type="button">[ ПОВТОРИТЬ ]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Сенсорное управление: в landscape поверх углов, в portrait под канвасом -->
+    <div class="touch-controls" id="touch-controls" aria-label="Сенсорное управление">
+      <div class="touch-group touch-left">
+        <button class="touch-btn dir-btn" id="touch-left" type="button" aria-label="Влево">◀</button>
+        <button class="touch-btn dir-btn" id="touch-right" type="button" aria-label="Вправо">▶</button>
+      </div>
+      <div class="touch-group touch-right">
+        <button class="touch-btn action-btn impulse-btn" id="touch-impulse" type="button">IMPULSE</button>
+        <button class="touch-btn action-btn" id="touch-hide" type="button">HIDE</button>
+        <button class="touch-btn action-btn hack-btn" id="touch-hack" type="button">HACK</button>
+      </div>
     </div>
   </div>
+
   <script src="webgl-lighting.js"></script>
   <script src="game.js"></script>
 </body>
