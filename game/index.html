@@ -21,11 +21,16 @@
         <span>S — СКРЫТЬСЯ</span>
         <span>E — СБРОС ДАВЛЕНИЯ</span>
         <span>R — РЕСТАРТ</span>
+        <button id="render-mode-btn" class="hud-btn" type="button">[N] РЕЖИМ: LIT 2.5D</button>
         <button id="mute-btn" class="hud-btn" type="button">[M] ЗВУК: ВКЛ</button>
       </div>
     </div>
-    <canvas id="game" width="1280" height="640"></canvas>
+    <div class="canvas-stage">
+      <canvas id="glCanvas" width="1280" height="640"></canvas>
+      <canvas id="gameCanvas" width="1280" height="640"></canvas>
+    </div>
   </div>
+  <script src="webgl-lighting.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

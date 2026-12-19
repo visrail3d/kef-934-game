@@ -1,14 +1,16 @@
-const canvas = document.getElementById("game");
+const glCanvas = document.getElementById("glCanvas");
+const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status-text");
 const objectiveEl = document.getElementById("objective-text");
 const muteBtn = document.getElementById("mute-btn");
+const renderModeBtn = document.getElementById("render-mode-btn");
 
 const PPM = 128; // 128 pixels = 1 meter (единый масштаб с Blender SKILL.md)
 const WORLD_WIDTH = 2800;
 const GROUND_Y = 540;
 
-// --- Автоподгрузка спрайтов из game/assets/sprites/ ---
+// --- Автоподгрузка спрайтов и карт нормалей (*_N.png) из game/assets/sprites/ ---
 const spriteFiles = {
   station: "assets/sprites/PROP_Station_KEF934.png",
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle.png",
@@ -22,6 +24,18 @@ const spriteFiles = {
   lamp: "assets/sprites/PROP_OverheadLamp.png",
 };
 
+const normalFiles = {
+  playerIdle: "assets/sprites/CHR_ServiceUnit_idle_N.png",
+  playerHide: "assets/sprites/CHR_ServiceUnit_hide_N.png",
+  drone: "assets/sprites/CHR_PatrolDrone_N.png",
+  floor: "assets/sprites/ENV_ConcreteFloor_N.png",
+  wall: "assets/sprites/ENV_BrutalistWall_N.png",
+  doorClosed: "assets/sprites/ENV_BlastDoor_closed_N.png",
+  doorOpen: "assets/sprites/ENV_BlastDoor_open_N.png",
+  crate: "assets/sprites/PROP_CoverCrate_N.png",
+  lamp: "assets/sprites/PROP_OverheadLamp_N.png",
+};
+
 const sprites = {};
 for (const [key, src] of Object.entries(spriteFiles)) {
   const img = new Image();
@@ -29,10 +43,67 @@ for (const [key, src] of Object.entries(spriteFiles)) {
   sprites[key] = img;
 }
 
+const normalSprites = {};
+for (const [key, src] of Object.entries(normalFiles)) {
+  const img = new Image();
+  img.src = src;
+  normalSprites[key] = img;
+}
+
 function isReady(key) {
   const img = sprites[key];
   return img && img.complete && img.naturalWidth > 0;
 }
+
+// --- WebGL 2.5D Normal-Mapped Renderer + Debug Modes ([N]) ---
+const glRenderer = typeof WebGLLightingRenderer === "function"
+  ? new WebGLLightingRenderer(glCanvas)
+  : { available: false, debugMode: 0, syncSprite: () => false, hasSprite: () => false, setDebugMode: () => {} };
+
+const RENDER_MODE_LABELS = ["LIT 2.5D", "NORMAL MAP", "UNLIT"];
+let renderMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
+
+function updateRenderModeUI() {
+  if (!renderModeBtn) return;
+  if (!glRenderer.available) {
+    renderModeBtn.textContent = "[N] 2D FALLBACK";
+    renderModeBtn.classList.remove("debug-normal", "debug-unlit");
+    renderModeBtn.classList.add("muted");
+    return;
+  }
+  renderModeBtn.classList.remove("muted", "debug-normal", "debug-unlit");
+  renderModeBtn.textContent = `[N] РЕЖИМ: ${RENDER_MODE_LABELS[renderMode]}`;
+  if (renderMode === 1) renderModeBtn.classList.add("debug-normal");
+  if (renderMode === 2) renderModeBtn.classList.add("debug-unlit");
+}
+
+function cycleRenderMode() {
+  if (!glRenderer.available) return;
+  renderMode = (renderMode + 1) % 3;
+  glRenderer.setDebugMode(renderMode);
+  updateRenderModeUI();
+}
+
+if (renderModeBtn) {
+  renderModeBtn.addEventListener("click", () => {
+    cycleRenderMode();
+    renderModeBtn.blur();
+  });
+}
+
+function syncWebGLSprites() {
+  if (!glRenderer.available) return;
+  for (const key of Object.keys(spriteFiles)) {
+    const sobelStrength = key === "station" ? 2.4 : 1.8;
+    glRenderer.syncSprite(key, sprites[key], normalSprites[key] || null, sobelStrength);
+    if (!glRenderer.available) {
+      updateRenderModeUI();
+      break;
+    }
+  }
+}
+
+updateRenderModeUI();
 
 // --- Процедурный звук (Web Audio API) ---
 const AudioEngine = (() => {
@@ -421,6 +492,7 @@ window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
   if (e.code === "KeyR") resetLevel();
   if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
+  if (e.code === "KeyN" && !e.repeat) cycleRenderMode();
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
@@ -502,8 +574,8 @@ function resetLevel() {
   ];
 
   stations = [
-    { id: "PUMP A", x: 1180, h: 285, progress: 0, done: false },
-    { id: "PUMP B", x: 2130, h: 285, progress: 0, done: false },
+    { id: "PUMP A", x: 1180, h: 285, progress: 0, done: false, hacking: false, flashTimer: 0 },
+    { id: "PUMP B", x: 2130, h: 285, progress: 0, done: false, hacking: false, flashTimer: 0 },
   ];
 
   drones = [
@@ -782,6 +854,10 @@ function update(dt) {
   let activeHack = false;
   let activeHackProgress = 0;
   for (const st of stations) {
+    st.hacking = false;
+    if (st.flashTimer > 0) {
+      st.flashTimer = Math.max(0, st.flashTimer - dt);
+    }
     if (st.done) {
       if (Math.random() < dt * 7) {
         spawnParticle(st.x + (Math.random() - 0.5) * 60, GROUND_Y - 55, (Math.random() - 0.5) * 18, -32 - Math.random() * 25, "rgba(180,210,220,0.28)", 1.1, 10);
@@ -792,6 +868,7 @@ function update(dt) {
     const near = Math.abs(player.x - st.x) < 110;
     if (near && interact && !player.hiding) {
       activeHack = true;
+      st.hacking = true;
       st.progress = Math.min(1, st.progress + dt * 0.48);
       activeHackProgress = st.progress;
       if (Math.random() < dt * 28) {
@@ -800,18 +877,20 @@ function update(dt) {
           GROUND_Y - 140 + (Math.random() - 0.5) * 30,
           (Math.random() - 0.5) * 130,
           -60 - Math.random() * 90,
-          "#5ceaea",
+          "#ffb347",
           0.35,
           3
         );
       }
       if (st.progress >= 1) {
         st.done = true;
+        st.hacking = false;
+        st.flashTimer = 0.95;
         shake = 10;
         hitstopTimer = 0.05; // 50 мс hitstop при завершении взлома
         AudioEngine.playPressureRelease();
         for (let i = 0; i < 24; i++) {
-          spawnParticle(st.x, GROUND_Y - 120, (Math.random() - 0.5) * 240, -45 - Math.random() * 150, "#4ade4a", 0.72, 4, 180);
+          spawnParticle(st.x, GROUND_Y - 120, (Math.random() - 0.5) * 240, -45 - Math.random() * 150, i % 3 === 0 ? "#ff9e3b" : "#4ade4a", 0.72, 4, 180);
         }
       }
     } else if (st.progress > 0) {
@@ -977,76 +1056,450 @@ function update(dt) {
   }
 }
 
-// --- Отрисовка ---
-function drawBackground() {
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  bgGrad.addColorStop(0, "#0b0f13");
-  bgGrad.addColorStop(0.75, "#151c22");
-  bgGrad.addColorStop(1, "#090c0f");
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+// --- Сборка динамических источников света (до 24) и WebGL-отрисовка сцены ---
+function buildSceneLights(sx, sy) {
+  const lights = [];
+  const viewMargin = 460;
+  const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
 
-  const wallTileW = 512;
-  const parallaxOffset = -(cameraX * 0.65) % wallTileW;
+  // 1) Потолочные лампы (холодные циановые сверху вниз; в EMERGENCY ESCAPE — пульсирующий красный)
+  for (let idx = 0; idx < lamps.length; idx++) {
+    const lx = lamps[idx];
+    const scrX = lx - cameraX + sx;
+    if (scrX < -viewMargin || scrX > canvas.width + viewMargin) continue;
 
-  for (let x = parallaxOffset - wallTileW; x < canvas.width + wallTileW; x += wallTileW) {
-    if (isReady("wall")) {
-      ctx.drawImage(sprites.wall, x, GROUND_Y - 512, wallTileW, 512);
-    } else {
-      ctx.fillStyle = "#141a20";
-      ctx.fillRect(x, 40, wallTileW - 6, GROUND_Y - 40);
-      ctx.fillStyle = "#1d252d";
-      ctx.fillRect(x + 28, 40, 46, GROUND_Y - 40);
-      ctx.fillRect(x + 260, 40, 32, GROUND_Y - 40);
-      ctx.fillStyle = "#0e1318";
-      ctx.fillRect(x + 110, 140, 120, 260);
-      ctx.fillStyle = "rgba(71, 92, 107, 0.25)";
-      ctx.fillRect(x, GROUND_Y - 120, wallTileW, 12);
+    const baseFlicker = 0.90 + Math.sin(time * 5 + lx) * 0.06;
+    const faultMult = idx === FAULTY_LAMP_INDEX ? faultyLampState.brightness : 1;
+    const intensity = (escapeMode ? 1.45 * emergencyPulse : 1.25 * baseFlicker) * faultMult;
+
+    lights.push({
+      x: scrX,
+      y: 64 + sy,
+      z: 105,
+      radius: 560,
+      r: escapeMode ? 1.0 : 0.42,
+      g: escapeMode ? 0.16 : 0.88,
+      b: escapeMode ? 0.14 : 0.98,
+      intensity,
+      spot: true,
+      dirX: 0,
+      dirY: 1,
+      innerAngle: 0.42,
+      outerAngle: 1.05,
+    });
+
+    // Вспышка искр на мерцающей 3-й лампе
+    if (idx === FAULTY_LAMP_INDEX && faultyLampState.flickerTimer > 0 && faultyLampState.brightness > 0.5) {
+      lights.push({
+        x: scrX,
+        y: 68 + sy,
+        z: 80,
+        radius: 260,
+        r: escapeMode ? 1.0 : 0.82,
+        g: escapeMode ? 0.52 : 0.96,
+        b: escapeMode ? 0.32 : 1.0,
+        intensity: 1.15,
+        spot: false,
+      });
     }
   }
 
-  // Мягкая темная атмосферная дымка для отделения фона от переднего плана
-  const hazeGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  hazeGrad.addColorStop(0, "rgba(9, 13, 17, 0.44)");
-  hazeGrad.addColorStop(0.55, "rgba(9, 13, 17, 0.36)");
-  hazeGrad.addColorStop(1, "rgba(9, 13, 17, 0.45)");
-  ctx.fillStyle = hazeGrad;
-  ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+  // 2) Патрульные дроны: направленный луч вдоль сканера + отражённый свет в точке попадания на пол/контейнер
+  for (const d of drones) {
+    const lens = getDroneLensPos(d);
+    const lensScrX = lens.x - cameraX + sx;
+    if (lensScrX < -viewMargin || lensScrX > canvas.width + viewMargin) continue;
+
+    let cr = 0.96, cg = 0.18, cb = 0.18;
+    let spotInt = 1.65;
+    let bounceInt = 1.15;
+    if (d.state === "SUSPICIOUS") {
+      cr = 0.98; cg = 0.76; cb = 0.28; // #f0c24b
+      spotInt = 1.75;
+      bounceInt = 1.25;
+    } else if (d.state === "ALERT") {
+      const aPulse = 0.82 + 0.18 * Math.sin(time * 24);
+      cr = 1.0; cg = 0.10; cb = 0.10; // #ff2222
+      spotInt = 2.25 * aPulse;
+      bounceInt = 1.55 * aPulse;
+    }
+
+    const dirX = d.aimX - lens.x;
+    const dirY = GROUND_Y - lens.y;
+    const halfAng = Math.atan2(d.coneW * 0.52, Math.hypot(dirX, dirY));
+
+    // Направленный луч от линзы дрона
+    lights.push({
+      x: lensScrX,
+      y: lens.y + sy,
+      z: 92,
+      radius: 560,
+      r: cr,
+      g: cg,
+      b: cb,
+      intensity: spotInt,
+      spot: true,
+      dirX,
+      dirY,
+      innerAngle: halfAng * 0.62,
+      outerAngle: halfAng * 1.15,
+    });
+
+    // Точечная подсветка в центральной точке попадания сканера (пол или верх контейнера)
+    const centerHit = castRayAgainstCrates(lens.x, lens.y, d.aimX, GROUND_Y);
+    lights.push({
+      x: centerHit.x - cameraX + sx,
+      y: centerHit.y - 10 + sy,
+      z: 70,
+      radius: 230,
+      r: cr,
+      g: cg,
+      b: cb,
+      intensity: bounceInt,
+      spot: false,
+    });
+  }
+
+  // 3) Игрок: компактный циановый свет перед объективом (приглушается при hide [S])
+  const pScrX = player.x + player.facing * 42 - cameraX + sx;
+  const pScrY = GROUND_Y - (player.hiding ? 48 : 88) + sy;
+  lights.push({
+    x: pScrX,
+    y: pScrY,
+    z: 78,
+    radius: player.hiding ? 125 : 230,
+    r: 0.36,
+    g: 0.94,
+    b: 0.98,
+    intensity: player.hiding ? 0.32 : 1.25,
+    spot: false,
+  });
+
+  // 4) Станции KEF-934: зелёно-циановое свечение монитора + тёпло-оранжевые вспышки при [E] и сбросе давления
+  for (const st of stations) {
+    const stScrX = st.x - cameraX + sx;
+    if (stScrX < -viewMargin || stScrX > canvas.width + viewMargin) continue;
+
+    const pulse = 0.85 + 0.15 * Math.sin(time * (st.done ? 3 : 6));
+    lights.push({
+      x: stScrX,
+      y: GROUND_Y - 155 + sy,
+      z: 95,
+      radius: 300,
+      r: st.done ? 0.30 : 0.24,
+      g: st.done ? 0.95 : 0.88,
+      b: st.done ? 0.42 : 0.72,
+      intensity: (st.done ? 1.25 : 1.0) * pulse,
+      spot: false,
+    });
+
+    if (st.hacking) {
+      const sparkFlicker = 0.75 + 0.55 * Math.sin(time * 42 + st.x) * Math.sin(time * 19);
+      lights.push({
+        x: stScrX + (Math.random() - 0.5) * 16,
+        y: GROUND_Y - 135 + sy,
+        z: 86,
+        radius: 320,
+        r: 1.0,
+        g: 0.54,
+        b: 0.14,
+        intensity: 1.55 * Math.max(0.45, sparkFlicker),
+        spot: false,
+      });
+    } else if (st.flashTimer > 0) {
+      const f = st.flashTimer / 0.95;
+      lights.push({
+        x: stScrX,
+        y: GROUND_Y - 135 + sy,
+        z: 100,
+        radius: 440,
+        r: 1.0,
+        g: 0.58,
+        b: 0.16,
+        intensity: 2.5 * f * f,
+        spot: false,
+      });
+    }
+  }
+
+  // 5) Финальный шлюз: красный индикатор (closed) / зелёный (open)
+  const doorScrX = door.x - cameraX + sx;
+  if (doorScrX >= -viewMargin && doorScrX <= canvas.width + viewMargin) {
+    const dPulse = 0.82 + 0.18 * Math.sin(time * (door.open ? 4 : 7));
+    lights.push({
+      x: doorScrX,
+      y: GROUND_Y - 285 + sy,
+      z: 90,
+      radius: 310,
+      r: door.open ? 0.28 : 0.98,
+      g: door.open ? 0.96 : 0.16,
+      b: door.open ? 0.36 : 0.16,
+      intensity: 1.45 * dPulse,
+      spot: false,
+    });
+    if (door.open) {
+      lights.push({
+        x: doorScrX,
+        y: GROUND_Y - 140 + sy,
+        z: 75,
+        radius: 260,
+        r: 0.25,
+        g: 0.92,
+        b: 0.38,
+        intensity: 1.1,
+        spot: false,
+      });
+    }
+  }
+
+  return lights;
 }
 
-function drawFloor() {
+function renderWebGLWorld(sx, sy) {
+  syncWebGLSprites();
+  if (!glRenderer.available) return false;
+
+  const lights = buildSceneLights(sx, sy);
+  glRenderer.beginFrame(lights);
+
+  // 1) Фоновая бруталистская стена (чуть темнее ambient ради глубины сцены)
+  const wallTileW = 512;
+  const parallaxOffset = -(cameraX * 0.65) % wallTileW;
+  for (let x = parallaxOffset - wallTileW; x < canvas.width + wallTileW; x += wallTileW) {
+    glRenderer.drawSprite("wall", {
+      x: x + sx,
+      y: GROUND_Y - 512 + sy,
+      w: wallTileW,
+      h: 512,
+      layerZ: -26,
+      ambient: [0.18, 0.22, 0.26],
+      specStrength: 0.30,
+      shininess: 22,
+      emissiveKeep: 0.0,
+    });
+  }
+
+  // 2) Бетонный пол
+  const floorTileW = 256;
+  const floorStartX = Math.floor(cameraX / floorTileW) * floorTileW;
+  const floorEndX = cameraX + canvas.width + floorTileW;
+  for (let x = floorStartX; x < floorEndX; x += floorTileW) {
+    glRenderer.drawSprite("floor", {
+      x: x - cameraX + sx,
+      y: GROUND_Y - 8 + sy,
+      w: floorTileW,
+      h: 108,
+      layerZ: 0,
+      ambient: [0.25, 0.29, 0.34],
+      specStrength: 0.36,
+      shininess: 26,
+      emissiveKeep: 0.0,
+    });
+  }
+
+  // 3) Потолочные лампы
+  for (const lx of lamps) {
+    const scrX = lx - cameraX + sx;
+    if (scrX < -160 || scrX > canvas.width + 160) continue;
+    glRenderer.drawSprite("lamp", {
+      x: scrX - 76,
+      y: 18 + sy,
+      w: 152,
+      h: 64,
+      layerZ: 8,
+      ambient: [0.28, 0.32, 0.37],
+      specStrength: 0.55,
+      shininess: 36,
+      emissiveKeep: escapeMode ? 0.25 : 1.0,
+    });
+  }
+
+  // 4) Эвакуационный шлюз
+  const doorKey = door.open ? "doorOpen" : "doorClosed";
+  if (isReady(doorKey)) {
+    const img = sprites[doorKey];
+    const w = door.h * (img.naturalWidth / img.naturalHeight);
+    glRenderer.drawSprite(doorKey, {
+      x: door.x - w / 2 - cameraX + sx,
+      y: GROUND_Y - door.h + 12 + sy,
+      w,
+      h: door.h,
+      layerZ: 2,
+      ambient: [0.28, 0.32, 0.38],
+      specStrength: 0.58,
+      shininess: 36,
+      emissiveKeep: 1.0,
+    });
+  }
+
+  // 5) Hero-станции KEF-934 (процедурная Normal Map по фильтру Собеля)
+  for (const st of stations) {
+    if (!isReady("station")) continue;
+    const img = sprites.station;
+    const drawH = st.h;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    glRenderer.drawSprite("station", {
+      x: st.x - drawW / 2 - cameraX + sx,
+      y: GROUND_Y - drawH + 6 + sy,
+      w: drawW,
+      h: drawH,
+      layerZ: 6,
+      ambient: [0.30, 0.34, 0.40],
+      specStrength: 0.62,
+      shininess: 34,
+      emissiveKeep: 1.0,
+    });
+  }
+
+  // 6) Игрок (Service Unit SV-09) с учётом flipX и наклона tilt
+  const bob = Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
+  const tilt = (player.vx / 275) * 0.08;
+  const pKey = player.hiding ? "playerHide" : "playerIdle";
+  const pDrawH = player.hiding ? 91 : 132;
+  if (isReady(pKey)) {
+    const img = sprites[pKey];
+    const pDrawW = pDrawH * (img.naturalWidth / img.naturalHeight);
+    glRenderer.drawSprite(pKey, {
+      anchorX: player.x - cameraX + sx,
+      anchorY: GROUND_Y + bob + sy,
+      ox: -pDrawW / 2,
+      oy: -pDrawH + 11,
+      w: pDrawW,
+      h: pDrawH,
+      flipX: player.facing,
+      rotation: tilt,
+      layerZ: 10,
+      ambient: [0.30, 0.35, 0.40],
+      specStrength: 0.64,
+      shininess: 38,
+      emissiveKeep: player.hiding ? 0.55 : 1.0,
+    });
+  }
+
+  // 7) Контейнеры-укрытия (поверх игрока, чтобы при приседании он прятался за ними)
+  for (const c of crates) {
+    if (!isReady("crate")) continue;
+    const img = sprites.crate;
+    const w = c.h * (img.naturalWidth / img.naturalHeight);
+    glRenderer.drawSprite("crate", {
+      x: c.x - w / 2 - cameraX + sx,
+      y: GROUND_Y - c.h + 12 + sy,
+      w,
+      h: c.h,
+      layerZ: 14,
+      ambient: [0.28, 0.33, 0.38],
+      specStrength: 0.54,
+      shininess: 32,
+      emissiveKeep: 1.0,
+    });
+  }
+
+  // 8) Патрульные дроны (с учётом flipX по d.dir)
+  for (const d of drones) {
+    if (!isReady("drone")) continue;
+    const hover = Math.sin(time * 4 + d.x * 0.01) * 6;
+    const img = sprites.drone;
+    const h = 96;
+    const w = h * (img.naturalWidth / img.naturalHeight);
+    glRenderer.drawSprite("drone", {
+      anchorX: d.x - cameraX + sx,
+      anchorY: d.y + hover + sy,
+      ox: -w / 2,
+      oy: -h / 2,
+      w,
+      h,
+      flipX: d.dir,
+      rotation: 0,
+      layerZ: 18,
+      ambient: [0.30, 0.34, 0.40],
+      specStrength: 0.68,
+      shininess: 42,
+      emissiveKeep: 1.0,
+    });
+  }
+
+  return true;
+}
+
+// --- Отрисовка 2D-слоя (VFX поверх WebGL, либо полный 2D-откат при недоступности WebGL) ---
+function drawBackground(glActive) {
+  if (!glActive) {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bgGrad.addColorStop(0, "#0b0f13");
+    bgGrad.addColorStop(0.75, "#151c22");
+    bgGrad.addColorStop(1, "#090c0f");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const wallTileW = 512;
+    const parallaxOffset = -(cameraX * 0.65) % wallTileW;
+
+    for (let x = parallaxOffset - wallTileW; x < canvas.width + wallTileW; x += wallTileW) {
+      if (isReady("wall")) {
+        ctx.drawImage(sprites.wall, x, GROUND_Y - 512, wallTileW, 512);
+      } else {
+        ctx.fillStyle = "#141a20";
+        ctx.fillRect(x, 40, wallTileW - 6, GROUND_Y - 40);
+        ctx.fillStyle = "#1d252d";
+        ctx.fillRect(x + 28, 40, 46, GROUND_Y - 40);
+        ctx.fillRect(x + 260, 40, 32, GROUND_Y - 40);
+        ctx.fillStyle = "#0e1318";
+        ctx.fillRect(x + 110, 140, 120, 260);
+        ctx.fillStyle = "rgba(71, 92, 107, 0.25)";
+        ctx.fillRect(x, GROUND_Y - 120, wallTileW, 12);
+      }
+    }
+  }
+
+  // Мягкая темная атмосферная дымка (в WebGL LIT 2.5D — чуть мягче, чтобы не глушить нормали)
+  if (!glActive || renderMode !== 1) {
+    const k = glActive && renderMode === 0 ? 0.42 : 1.0;
+    const hazeGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    hazeGrad.addColorStop(0, `rgba(9, 13, 17, ${(0.44 * k).toFixed(3)})`);
+    hazeGrad.addColorStop(0.55, `rgba(9, 13, 17, ${(0.36 * k).toFixed(3)})`);
+    hazeGrad.addColorStop(1, `rgba(9, 13, 17, ${(0.45 * k).toFixed(3)})`);
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+  }
+}
+
+function drawFloor(glActive) {
   const tileW = 256;
   const startX = Math.floor(cameraX / tileW) * tileW;
   const endX = cameraX + canvas.width + tileW;
-  for (let x = startX; x < endX; x += tileW) {
-    if (isReady("floor")) {
-      ctx.drawImage(sprites.floor, x, GROUND_Y - 8, tileW, 108);
-    } else {
-      ctx.fillStyle = "#222930";
-      ctx.fillRect(x, GROUND_Y, tileW - 2, 100);
-      ctx.fillStyle = "#36414b";
-      ctx.fillRect(x, GROUND_Y, tileW - 2, 8);
-      ctx.fillStyle = "#14191e";
-      ctx.fillRect(x + 30, GROUND_Y + 22, tileW - 60, 12);
+  if (!glActive) {
+    for (let x = startX; x < endX; x += tileW) {
+      if (isReady("floor")) {
+        ctx.drawImage(sprites.floor, x, GROUND_Y - 8, tileW, 108);
+      } else {
+        ctx.fillStyle = "#222930";
+        ctx.fillRect(x, GROUND_Y, tileW - 2, 100);
+        ctx.fillStyle = "#36414b";
+        ctx.fillRect(x, GROUND_Y, tileW - 2, 8);
+        ctx.fillStyle = "#14191e";
+        ctx.fillRect(x + 30, GROUND_Y + 22, tileW - 60, 12);
+      }
     }
   }
 
   // Легкий затемняющий градиент по стыку верха пола и кромке, смягчающий переходы между тайлами
-  const floorTopGrad = ctx.createLinearGradient(0, GROUND_Y - 10, 0, GROUND_Y + 26);
-  floorTopGrad.addColorStop(0, "rgba(7, 10, 13, 0.58)");
-  floorTopGrad.addColorStop(0.42, "rgba(7, 10, 13, 0.22)");
-  floorTopGrad.addColorStop(1, "rgba(7, 10, 13, 0)");
-  ctx.fillStyle = floorTopGrad;
-  ctx.fillRect(startX, GROUND_Y - 10, endX - startX, 36);
+  if (!glActive || renderMode !== 1) {
+    const floorTopGrad = ctx.createLinearGradient(0, GROUND_Y - 10, 0, GROUND_Y + 26);
+    floorTopGrad.addColorStop(0, glActive ? "rgba(7, 10, 13, 0.34)" : "rgba(7, 10, 13, 0.58)");
+    floorTopGrad.addColorStop(0.42, glActive ? "rgba(7, 10, 13, 0.14)" : "rgba(7, 10, 13, 0.22)");
+    floorTopGrad.addColorStop(1, "rgba(7, 10, 13, 0)");
+    ctx.fillStyle = floorTopGrad;
+    ctx.fillRect(startX, GROUND_Y - 10, endX - startX, 36);
 
-  const floorBotGrad = ctx.createLinearGradient(0, GROUND_Y + 56, 0, canvas.height);
-  floorBotGrad.addColorStop(0, "rgba(6, 9, 12, 0)");
-  floorBotGrad.addColorStop(1, "rgba(6, 9, 12, 0.55)");
-  ctx.fillStyle = floorBotGrad;
-  ctx.fillRect(startX, GROUND_Y + 56, endX - startX, canvas.height - (GROUND_Y + 56));
+    const floorBotGrad = ctx.createLinearGradient(0, GROUND_Y + 56, 0, canvas.height);
+    floorBotGrad.addColorStop(0, "rgba(6, 9, 12, 0)");
+    floorBotGrad.addColorStop(1, "rgba(6, 9, 12, 0.55)");
+    ctx.fillStyle = floorBotGrad;
+    ctx.fillRect(startX, GROUND_Y + 56, endX - startX, canvas.height - (GROUND_Y + 56));
+  }
 }
 
-function drawLamps() {
+function drawLamps(glActive) {
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
 
   for (let idx = 0; idx < lamps.length; idx++) {
@@ -1055,21 +1508,23 @@ function drawLamps() {
     const faultMult = idx === FAULTY_LAMP_INDEX ? faultyLampState.brightness : 1;
     const intensity = escapeMode ? emergencyPulse * faultMult : baseFlicker * faultMult;
 
-    if (isReady("lamp")) {
-      ctx.drawImage(sprites.lamp, lx - 76, 18, 152, 64);
-      if (escapeMode) {
-        // Красный аварийный оттенок на светящейся полосе лампы
-        ctx.fillStyle = `rgba(255, 36, 36, ${0.72 * intensity})`;
-        ctx.fillRect(lx - 54, 62, 108, 12);
-      } else if (idx === FAULTY_LAMP_INDEX && faultMult < 0.5) {
-        ctx.fillStyle = "rgba(8, 12, 16, 0.72)";
-        ctx.fillRect(lx - 54, 60, 108, 16);
+    if (!glActive) {
+      if (isReady("lamp")) {
+        ctx.drawImage(sprites.lamp, lx - 76, 18, 152, 64);
+      } else {
+        ctx.fillStyle = "#263038";
+        ctx.fillRect(lx - 54, 18, 108, 22);
+        ctx.fillStyle = escapeMode ? "#ff2a2a" : "#5ceaea";
+        ctx.fillRect(lx - 40, 38, 80, 5);
       }
-    } else {
-      ctx.fillStyle = "#263038";
-      ctx.fillRect(lx - 54, 18, 108, 22);
-      ctx.fillStyle = escapeMode ? "#ff2a2a" : "#5ceaea";
-      ctx.fillRect(lx - 40, 38, 80, 5);
+    }
+
+    if (escapeMode) {
+      ctx.fillStyle = `rgba(255, 36, 36, ${0.72 * intensity})`;
+      ctx.fillRect(lx - 54, 62, 108, 12);
+    } else if (idx === FAULTY_LAMP_INDEX && faultMult < 0.5) {
+      ctx.fillStyle = "rgba(8, 12, 16, 0.72)";
+      ctx.fillRect(lx - 54, 60, 108, 16);
     }
 
     const cone = ctx.createRadialGradient(lx, 45, 10, lx, 250, 330);
@@ -1124,7 +1579,7 @@ function drawContactShadow(x, y, rx, ry, alpha = 0.6) {
   ctx.restore();
 }
 
-function drawStations() {
+function drawStations(glActive) {
   for (const st of stations) {
     const drawH = st.h;
     let drawW = 190;
@@ -1132,9 +1587,13 @@ function drawStations() {
     if (isReady("station")) {
       const img = sprites.station;
       drawW = drawH * (img.naturalWidth / img.naturalHeight);
-      drawContactShadow(st.x, GROUND_Y + 2, drawW * 0.44, 11, 0.62);
-      ctx.drawImage(img, st.x - drawW / 2, GROUND_Y - drawH + 6, drawW, drawH);
-    } else {
+      if (!glActive) {
+        drawContactShadow(st.x, GROUND_Y + 2, drawW * 0.44, 11, 0.62);
+        ctx.drawImage(img, st.x - drawW / 2, GROUND_Y - drawH + 6, drawW, drawH);
+      } else {
+        drawContactShadow(st.x, GROUND_Y + 4, drawW * 0.44, 8, 0.46);
+      }
+    } else if (!glActive) {
       drawContactShadow(st.x, GROUND_Y + 2, 78, 10, 0.55);
       ctx.fillStyle = "#475c6b";
       ctx.fillRect(st.x - 68, GROUND_Y - 250, 136, 250);
@@ -1159,7 +1618,11 @@ function drawStations() {
     }
 
     const ringGlow = ctx.createRadialGradient(st.x, GROUND_Y - drawH * 0.45, 10, st.x, GROUND_Y - drawH * 0.45, 110);
-    ringGlow.addColorStop(0, st.done ? "rgba(74,222,74,0.22)" : "rgba(92,234,234,0.18)");
+    if (st.hacking || st.flashTimer > 0) {
+      ringGlow.addColorStop(0, "rgba(255, 152, 46, 0.28)");
+    } else {
+      ringGlow.addColorStop(0, st.done ? "rgba(74,222,74,0.22)" : "rgba(92,234,234,0.18)");
+    }
     ringGlow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = ringGlow;
     ctx.fillRect(st.x - 110, GROUND_Y - drawH * 0.45 - 110, 220, 220);
@@ -1185,14 +1648,18 @@ function drawStations() {
   }
 }
 
-function drawDoor() {
+function drawDoor(glActive) {
   const key = door.open ? "doorOpen" : "doorClosed";
   if (isReady(key)) {
     const img = sprites[key];
     const w = door.h * (img.naturalWidth / img.naturalHeight);
-    drawContactShadow(door.x, GROUND_Y + 2, w * 0.46, 10, 0.55);
-    ctx.drawImage(img, door.x - w / 2, GROUND_Y - door.h + 12, w, door.h);
-  } else {
+    if (!glActive) {
+      drawContactShadow(door.x, GROUND_Y + 2, w * 0.46, 10, 0.55);
+      ctx.drawImage(img, door.x - w / 2, GROUND_Y - door.h + 12, w, door.h);
+    } else {
+      drawContactShadow(door.x, GROUND_Y + 4, w * 0.46, 8, 0.42);
+    }
+  } else if (!glActive) {
     drawContactShadow(door.x, GROUND_Y + 2, door.w * 0.46, 10, 0.5);
     ctx.fillStyle = "#2b353e";
     ctx.fillRect(door.x - door.w / 2, GROUND_Y - door.h, door.w, door.h);
@@ -1203,14 +1670,18 @@ function drawDoor() {
   }
 }
 
-function drawCrates() {
+function drawCrates(glActive) {
   for (const c of crates) {
     if (isReady("crate")) {
       const img = sprites.crate;
       const w = c.h * (img.naturalWidth / img.naturalHeight);
-      drawContactShadow(c.x, GROUND_Y + 2, w * 0.46, 10, 0.62);
-      ctx.drawImage(img, c.x - w / 2, GROUND_Y - c.h + 12, w, c.h);
-    } else {
+      if (!glActive) {
+        drawContactShadow(c.x, GROUND_Y + 2, w * 0.46, 10, 0.62);
+        ctx.drawImage(img, c.x - w / 2, GROUND_Y - c.h + 12, w, c.h);
+      } else {
+        drawContactShadow(c.x, GROUND_Y + 4, w * 0.46, 8, 0.46);
+      }
+    } else if (!glActive) {
       drawContactShadow(c.x, GROUND_Y + 2, c.w * 0.48, 10, 0.55);
       ctx.fillStyle = "#3a4954";
       ctx.fillRect(c.x - c.w / 2, GROUND_Y - c.h, c.w, c.h);
@@ -1222,32 +1693,36 @@ function drawCrates() {
   }
 }
 
-function drawPlayer() {
+function drawPlayer(glActive) {
   const bob = Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
   const tilt = (player.vx / 275) * 0.08;
   const spriteKey = player.hiding ? "playerHide" : "playerIdle";
   const drawH = player.hiding ? 91 : 132;
 
-  drawContactShadow(player.x, GROUND_Y + 2, player.hiding ? 54 : 50, 9, 0.65);
+  if (!glActive) {
+    drawContactShadow(player.x, GROUND_Y + 2, player.hiding ? 54 : 50, 9, 0.65);
 
-  ctx.save();
-  ctx.translate(player.x, GROUND_Y + bob);
-  ctx.scale(player.facing, 1);
-  ctx.rotate(tilt);
+    ctx.save();
+    ctx.translate(player.x, GROUND_Y + bob);
+    ctx.scale(player.facing, 1);
+    ctx.rotate(tilt);
 
-  if (isReady(spriteKey)) {
-    const img = sprites[spriteKey];
-    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-    ctx.drawImage(img, -drawW / 2, -drawH + 11, drawW, drawH);
+    if (isReady(spriteKey)) {
+      const img = sprites[spriteKey];
+      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+      ctx.drawImage(img, -drawW / 2, -drawH + 11, drawW, drawH);
+    } else {
+      ctx.fillStyle = "#1a1d20";
+      ctx.fillRect(-34, -22, 68, 22);
+      ctx.fillStyle = player.concealed ? "#2e3d47" : "#475c6b";
+      ctx.fillRect(-28, -drawH + 14, 56, drawH - 34);
+      ctx.fillStyle = player.concealed ? "#284c52" : "#5ceaea";
+      ctx.fillRect(10, -drawH + 30, 18, 12);
+    }
+    ctx.restore();
   } else {
-    ctx.fillStyle = "#1a1d20";
-    ctx.fillRect(-34, -22, 68, 22);
-    ctx.fillStyle = player.concealed ? "#2e3d47" : "#475c6b";
-    ctx.fillRect(-28, -drawH + 14, 56, drawH - 34);
-    ctx.fillStyle = player.concealed ? "#284c52" : "#5ceaea";
-    ctx.fillRect(10, -drawH + 30, 18, 12);
+    drawContactShadow(player.x, GROUND_Y + 4, player.hiding ? 52 : 48, 7, 0.48);
   }
-  ctx.restore();
 
   if (player.alert > 0.02) {
     ctx.fillStyle = "#1a0c0e";
@@ -1257,7 +1732,7 @@ function drawPlayer() {
   }
 }
 
-function drawDrones() {
+function drawDrones(glActive) {
   const RAY_COUNT = 30;
 
   for (const d of drones) {
@@ -1322,25 +1797,27 @@ function drawDrones() {
       }
     }
 
-    ctx.save();
-    ctx.translate(d.x, d.y + hover);
-    ctx.scale(d.dir, 1);
-    if (isReady("drone")) {
-      const img = sprites.drone;
-      const h = 96;
-      const w = h * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, -w / 2, -h / 2, w, h);
-    } else {
-      ctx.fillStyle = "#222930";
-      ctx.fillRect(-44, -24, 88, 44);
-      ctx.fillStyle = "#475c6b";
-      ctx.fillRect(-32, -32, 64, 14);
-      ctx.fillStyle = d.state === "SUSPICIOUS" ? "#f0c24b" : "#ff2222";
-      ctx.beginPath();
-      ctx.arc(22, 6, 8, 0, Math.PI * 2);
-      ctx.fill();
+    if (!glActive) {
+      ctx.save();
+      ctx.translate(d.x, d.y + hover);
+      ctx.scale(d.dir, 1);
+      if (isReady("drone")) {
+        const img = sprites.drone;
+        const h = 96;
+        const w = h * (img.naturalWidth / img.naturalHeight);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.fillStyle = "#222930";
+        ctx.fillRect(-44, -24, 88, 44);
+        ctx.fillStyle = "#475c6b";
+        ctx.fillRect(-32, -32, 64, 14);
+        ctx.fillStyle = d.state === "SUSPICIOUS" ? "#f0c24b" : "#ff2222";
+        ctx.beginPath();
+        ctx.arc(22, 6, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     // Индикатор состояния над дроном (SUSPICIOUS / ALERT)
     if (d.state === "SUSPICIOUS" || d.state === "ALERT") {
@@ -1357,16 +1834,17 @@ function drawDrones() {
 function drawForegroundParallax() {
   // Передний план со скоростью 1.25x для ощущения 2.5D-глубины (балки и провисающие кабели)
   const shift = cameraX * 1.25;
-  const beamSpacing = 840;
-  const startIdx = Math.floor((shift - 200) / beamSpacing);
-  const endIdx = Math.ceil((shift + canvas.width + 200) / beamSpacing);
+  const beamSpacing = 955;
+  const beamOffset = 255; // сдвиг влево (~135 px), чтобы первый столб стоял в просвете между игроком и 1-м контейнером
+  const startIdx = Math.floor((shift - 260) / beamSpacing);
+  const endIdx = Math.ceil((shift + canvas.width + 260) / beamSpacing);
 
   ctx.save();
-  // Провисающие потолочные кабели (темные силуэты)
+  // Провисающие потолочные кабели (темные силуэты, закреплены на балках)
   ctx.strokeStyle = "rgba(5, 8, 11, 0.88)";
   for (let i = startIdx - 1; i <= endIdx; i++) {
-    const x1 = i * beamSpacing - shift;
-    const x2 = (i + 1) * beamSpacing - shift;
+    const x1 = i * beamSpacing + beamOffset + 23 - shift;
+    const x2 = (i + 1) * beamSpacing + beamOffset + 23 - shift;
     const midX = (x1 + x2) * 0.5;
     const sag1 = 44 + ((Math.abs(i * 37) % 3) * 14);
     const sag2 = sag1 + 18;
@@ -1386,7 +1864,7 @@ function drawForegroundParallax() {
 
   // Массивные темные промышленные вертикальные балки на переднем плане
   for (let i = startIdx; i <= endIdx; i++) {
-    const bx = i * beamSpacing + 390 - shift;
+    const bx = i * beamSpacing + beamOffset - shift;
     const bw = 46;
 
     // Основное тело балки
@@ -1498,27 +1976,52 @@ function loop(ts) {
 
   update(dt);
 
-  ctx.save();
   const sx = (Math.random() - 0.5) * shake;
   const sy = (Math.random() - 0.5) * shake;
-  ctx.translate(sx, sy);
 
-  drawBackground();
+  // 1) Нижний слой #glCanvas (WebGL 2.5D Normal-Mapped Lighting)
+  const glActive = renderWebGLWorld(sx, sy);
+
+  // 2) Верхний прозрачный слой #gameCanvas (VFX, лучи, пыль, параллакс, HUD-оверлей)
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // В режиме NORMAL BUFFER (renderMode === 1) оставляем чистый буфер нормалей без дымки и лучей
+  const showNormalBufferOnly = glActive && renderMode === 1;
 
   ctx.save();
-  ctx.translate(-cameraX, 0);
-  drawFloor();
-  drawLamps();
-  drawDoor();
-  drawStations();
-  drawPlayer();
-  drawCrates();
-  drawDrones();
-  drawParticles();
-  ctx.restore();
+  ctx.translate(sx, sy);
 
-  drawForegroundParallax();
-  drawOverlay();
+  if (!showNormalBufferOnly) {
+    drawBackground(glActive);
+
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    drawFloor(glActive);
+    drawLamps(glActive);
+    drawDoor(glActive);
+    drawStations(glActive);
+    drawPlayer(glActive);
+    drawCrates(glActive);
+    drawDrones(glActive);
+    drawParticles();
+    ctx.restore();
+
+    drawForegroundParallax();
+    drawOverlay();
+  } else {
+    // Минимальный бейдж режима отладки в Normal Buffer (и экраны конца игры, если нужно)
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 14, 30, 0.78)";
+    ctx.fillRect(14, 14, 290, 28);
+    ctx.strokeStyle = "#8080ff";
+    ctx.strokeRect(14, 14, 290, 28);
+    ctx.fillStyle = "#c8c8ff";
+    ctx.font = "bold 12px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("DEBUG BUFFER: CAMERA-SPACE NORMALS", 24, 32);
+    ctx.restore();
+  }
+
   ctx.restore();
 
   requestAnimationFrame(loop);

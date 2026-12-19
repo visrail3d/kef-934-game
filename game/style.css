@@ -22,7 +22,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 10px 16px;
   background: #10151a;
   border-bottom: 1px solid #26323c;
@@ -33,8 +33,9 @@ body {
 
 .hud-left, .hud-right {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .tag {
@@ -92,9 +93,41 @@ body {
   background: #10151a;
 }
 
-canvas {
+.hud-btn.debug-normal {
+  color: #b5b5ff;
+  border-color: #8080ff;
+  background: #1a1a36;
+}
+
+.hud-btn.debug-unlit {
+  color: #f0c24b;
+  border-color: #8f7228;
+  background: #221c10;
+}
+
+.canvas-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: #070b0f;
+  overflow: hidden;
+}
+
+.canvas-stage canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
-  background: #0b0e11;
+  height: 100%;
+}
+
+#glCanvas {
+  z-index: 1;
+  background: #070b0f;
+}
+
+#gameCanvas {
+  z-index: 2;
+  background: transparent;
+  pointer-events: none;
 }
