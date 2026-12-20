@@ -413,6 +413,8 @@
       this.usingFBOThisFrame = false;
 
       this.debugMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
+      this.ambientTint = [1.0, 1.0, 1.0];
+      this.clearRGB = [0.035, 0.047, 0.062];
 
       this.posRadArr = new Float32Array(MAX_LIGHTS * 4);
       this.colIntArr = new Float32Array(MAX_LIGHTS * 4);
@@ -613,6 +615,15 @@
       this.debugMode = ((mode % 3) + 3) % 3;
     }
 
+    setSectorPalette(ambientTint, clearRGB) {
+      if (ambientTint && ambientTint.length === 3) {
+        this.ambientTint = [ambientTint[0], ambientTint[1], ambientTint[2]];
+      }
+      if (clearRGB && clearRGB.length === 3) {
+        this.clearRGB = [clearRGB[0], clearRGB[1], clearRGB[2]];
+      }
+    }
+
     beginFrame(lights) {
       if (!this.available) return;
       const gl = this.gl;
@@ -629,7 +640,7 @@
       if (this.debugMode === 1) {
         gl.clearColor(0.502, 0.502, 1.0, 1.0); // Clean #8080FF Normal Buffer backdrop
       } else {
-        gl.clearColor(0.035, 0.047, 0.062, 1.0);
+        gl.clearColor(this.clearRGB[0], this.clearRGB[1], this.clearRGB[2], 1.0);
       }
       gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -777,7 +788,12 @@
       gl.uniform1f(this.uniforms.u_flipX, flipX);
       gl.uniform1f(this.uniforms.u_rotation, rotation);
       gl.uniform1f(this.uniforms.u_layerZ, layerZ);
-      gl.uniform3f(this.uniforms.u_ambient, ambient[0], ambient[1], ambient[2]);
+      gl.uniform3f(
+        this.uniforms.u_ambient,
+        ambient[0] * this.ambientTint[0],
+        ambient[1] * this.ambientTint[1],
+        ambient[2] * this.ambientTint[2]
+      );
       gl.uniform1f(this.uniforms.u_specStrength, specStrength);
       gl.uniform1f(this.uniforms.u_shininess, shininess);
       gl.uniform1f(this.uniforms.u_emissiveBoost, emissiveBoost);

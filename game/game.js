@@ -2,6 +2,7 @@ const glCanvas = document.getElementById("glCanvas");
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status-text");
+const sectorEl = document.getElementById("sector-text");
 const objectiveEl = document.getElementById("objective-text");
 const muteBtn = document.getElementById("mute-btn");
 const renderModeBtn = document.getElementById("render-mode-btn");
@@ -11,6 +12,7 @@ const pauseBtn = document.getElementById("pause-btn");
 const titleOverlay = document.getElementById("title-overlay");
 const startBtn = document.getElementById("start-btn");
 const pauseOverlay = document.getElementById("pause-overlay");
+const pauseMetaEl = pauseOverlay ? pauseOverlay.querySelector(".terminal-meta") : null;
 const resumeBtn = document.getElementById("resume-btn");
 const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const resultOverlay = document.getElementById("result-overlay");
@@ -29,7 +31,7 @@ const touchHackBtn = document.getElementById("touch-hack");
 const touchImpulseBtn = document.getElementById("touch-impulse");
 
 const PPM = 128; // 128 pixels = 1 meter (единый масштаб с Blender SKILL.md)
-const WORLD_WIDTH = 2800;
+let worldWidth = 2800;
 const GROUND_Y = 540;
 
 // --- Автоподгрузка спрайтов и карт нормалей (*_N.png) из game/assets/sprites/ ---
@@ -70,19 +72,154 @@ const normalFiles = {
   lamp: "assets/sprites/PROP_OverheadLamp_N.png",
 };
 
-// Детерминированные ритмичные паттерны чередования тайлов (без мерцания)
-const WALL_TILE_PATTERN = ["wall", "wallVar1", "wall", "wallVar2", "wallVar1", "wall", "wallVar2"];
-const FLOOR_TILE_PATTERN = ["floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floor"];
+// --- Конфигурация кампании из 3 секторов (v1.7) ---
+const LEVELS = [
+  {
+    id: "SECTOR 09",
+    title: "SECTOR 09 // ВХОДНОЙ ШЛЮЗ",
+    briefing: "Перезапусти 2 станции сброса давления, скрываясь от сканеров дронов, и пройди в эвакуационный шлюз.",
+    worldWidth: 2800,
+    doorX: 2600,
+    lampColor: [0.42, 0.88, 0.98],
+    lampConeRGB: "110, 210, 225",
+    dustRGB: "175, 232, 240",
+    lampTubeTint: null,
+    ambientTint: [1.0, 1.0, 1.0],
+    clearRGB: [0.035, 0.047, 0.062],
+    farSkyMid: "#0b1620",
+    farSkyLow: "#122330",
+    farRimRGB: "92, 175, 200",
+    farFogRGB: "18, 36, 48",
+    badgeClass: "",
+    stations: [
+      { id: "PUMP A", x: 1180 },
+      { id: "PUMP B", x: 2130 },
+    ],
+    crates: [460, 960, 1470, 1940, 2300],
+    drones: [
+      { x: 640, y: 170, minX: 430, maxX: 1120, speed: 125, dir: 1, coneW: 210, scanSpeed: 4.4 },
+      { x: 1850, y: 165, minX: 1420, maxX: 2380, speed: 155, dir: -1, coneW: 230, scanSpeed: 4.6 },
+    ],
+    lamps: [240, 740, 1240, 1740, 2240, 2600],
+    steamVents: [330, 870, 1620, 2430],
+    faultyLampIdx: 2,
+    escapeTime: 18.0,
+    skillCheckWidth: 0.20,
+    skillCheckSpeed: 1.32,
+    sRankTime: 38,
+    wallPattern: ["wall", "wallVar1", "wall", "wallVar2", "wallVar1", "wall", "wallVar2"],
+    floorPattern: ["floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floor"],
+  },
+  {
+    id: "SECTOR 10",
+    title: "SECTOR 10 // РЕАКТОРНЫЙ КОРИДОР",
+    briefing: "Удлинённый реакторный тракт: 3 станции KEF-934, 3 патрульных дрона и ускоренная калибровка.",
+    worldWidth: 3760,
+    doorX: 3560,
+    lampColor: [0.98, 0.74, 0.28],
+    lampConeRGB: "242, 184, 72",
+    dustRGB: "252, 220, 148",
+    lampTubeTint: "rgba(246, 182, 54, 0.64)",
+    ambientTint: [1.06, 0.96, 0.84],
+    clearRGB: [0.050, 0.043, 0.032],
+    farSkyMid: "#1a150f",
+    farSkyLow: "#261d12",
+    farRimRGB: "225, 170, 72",
+    farFogRGB: "48, 36, 18",
+    badgeClass: "sector-amber",
+    stations: [
+      { id: "REACTOR A", x: 1140 },
+      { id: "REACTOR B", x: 2140 },
+      { id: "REACTOR C", x: 3080 },
+    ],
+    crates: [460, 900, 1400, 1880, 2400, 2840, 3320],
+    drones: [
+      { x: 660, y: 170, minX: 410, maxX: 1180, speed: 138, dir: 1, coneW: 215, scanSpeed: 4.8 },
+      { x: 1840, y: 162, minX: 1360, maxX: 2360, speed: 170, dir: -1, coneW: 230, scanSpeed: 5.2 },
+      { x: 2960, y: 168, minX: 2420, maxX: 3400, speed: 152, dir: 1, coneW: 225, scanSpeed: 5.0 },
+    ],
+    lamps: [240, 720, 1200, 1680, 2160, 2640, 3120, 3560],
+    steamVents: [340, 1020, 1640, 2280, 2960, 3420],
+    faultyLampIdx: 3,
+    escapeTime: 20.0,
+    skillCheckWidth: 0.18,
+    skillCheckSpeed: 1.56,
+    sRankTime: 56,
+    wallPattern: ["wallVar1", "wall", "wallVar2", "wall", "wallVar2", "wallVar1", "wall", "wallVar1"],
+    floorPattern: ["floor", "floor", "floorVar1", "floor", "floorVar1", "floorVar1", "floor", "floor", "floorVar1", "floor"],
+  },
+  {
+    id: "SECTOR 11",
+    title: "SECTOR 11 // ЯДРО СИСТЕМЫ",
+    briefing: "Ядро комплекса: 3 станции, 4 дрона с плотным перекрытием, узкое окно калибровки и сжатый таймер побега.",
+    worldWidth: 4040,
+    doorX: 3840,
+    lampColor: [0.78, 0.36, 0.98],
+    lampConeRGB: "190, 92, 245",
+    dustRGB: "226, 170, 255",
+    lampTubeTint: "rgba(186, 78, 245, 0.64)",
+    ambientTint: [1.02, 0.86, 1.12],
+    clearRGB: [0.048, 0.032, 0.062],
+    farSkyMid: "#150e22",
+    farSkyLow: "#22132e",
+    farRimRGB: "184, 96, 232",
+    farFogRGB: "42, 22, 54",
+    badgeClass: "sector-violet",
+    stations: [
+      { id: "CORE A", x: 1120 },
+      { id: "CORE B", x: 2220 },
+      { id: "CORE C", x: 3200 },
+    ],
+    crates: [440, 880, 1380, 1940, 2500, 2940, 3480],
+    drones: [
+      { x: 640, y: 170, minX: 400, maxX: 1260, speed: 150, dir: 1, coneW: 220, scanSpeed: 5.2 },
+      { x: 1740, y: 164, minX: 1180, maxX: 2280, speed: 175, dir: -1, coneW: 230, scanSpeed: 5.6 },
+      { x: 2660, y: 168, minX: 2120, maxX: 3260, speed: 165, dir: 1, coneW: 230, scanSpeed: 5.5 },
+      { x: 3540, y: 162, minX: 3040, maxX: 3730, speed: 182, dir: -1, coneW: 235, scanSpeed: 6.0 },
+    ],
+    lamps: [240, 690, 1140, 1590, 2040, 2490, 2940, 3390, 3840],
+    steamVents: [320, 990, 1620, 2350, 3070, 3660],
+    faultyLampIdx: 4,
+    escapeTime: 16.0,
+    skillCheckWidth: 0.14,
+    skillCheckSpeed: 1.72,
+    sRankTime: 62,
+    wallPattern: ["wallVar2", "wall", "wallVar1", "wallVar2", "wall", "wallVar1", "wall", "wallVar2", "wallVar1"],
+    floorPattern: ["floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floorVar1", "floor"],
+  },
+];
+
+// Детерминированные массивы тайлов текущего сектора (перестраиваются в loadLevel)
+let wallTileKeys = [];
+let floorTileKeys = [];
+
+function buildDeterministicTileArrays(lvl) {
+  const wPat = lvl.wallPattern;
+  const fPat = lvl.floorPattern;
+  const wallCount = Math.ceil((lvl.worldWidth * 0.65 + 2048) / 512) + 4;
+  const floorCount = Math.ceil((lvl.worldWidth + 1024) / 256) + 2;
+
+  wallTileKeys = new Array(wallCount);
+  for (let i = 0; i < wallCount; i++) {
+    wallTileKeys[i] = wPat[i % wPat.length];
+  }
+  floorTileKeys = new Array(floorCount);
+  for (let i = 0; i < floorCount; i++) {
+    floorTileKeys[i] = fPat[i % fPat.length];
+  }
+}
 
 function getWallTileKey(tileIdx) {
-  const n = WALL_TILE_PATTERN.length;
-  const key = WALL_TILE_PATTERN[((tileIdx % n) + n) % n];
+  const n = wallTileKeys.length;
+  if (n === 0) return "wall";
+  const key = wallTileKeys[((tileIdx % n) + n) % n];
   return isReady(key) ? key : "wall";
 }
 
 function getFloorTileKey(tileIdx) {
-  const n = FLOOR_TILE_PATTERN.length;
-  const key = FLOOR_TILE_PATTERN[((tileIdx % n) + n) % n];
+  const n = floorTileKeys.length;
+  if (n === 0) return "floor";
+  const key = floorTileKeys[((tileIdx % n) + n) % n];
   return isReady(key) ? key : "floor";
 }
 
@@ -114,7 +251,7 @@ function isReady(key) {
 // --- WebGL 2.5D Normal-Mapped Renderer + Debug Modes ([N]) ---
 const glRenderer = typeof WebGLLightingRenderer === "function"
   ? new WebGLLightingRenderer(glCanvas)
-  : { available: false, debugMode: 0, syncSprite: () => false, hasSprite: () => false, setDebugMode: () => {}, endFrame: () => {} };
+  : { available: false, debugMode: 0, syncSprite: () => false, hasSprite: () => false, setDebugMode: () => {}, setSectorPalette: () => {}, endFrame: () => {} };
 
 const RENDER_MODE_LABELS = ["LIT 2.5D", "NORMAL MAP", "UNLIT"];
 let renderMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
@@ -631,7 +768,7 @@ if (pauseRestartBtn) {
   pauseRestartBtn.addEventListener("click", () => {
     AudioEngine.unlock();
     setPaused(false);
-    resetLevel(false);
+    loadLevel(currentLevelIndex, false);
     pauseRestartBtn.blur();
   });
 }
@@ -640,7 +777,7 @@ if (restartBtn) {
   restartBtn.addEventListener("click", () => {
     AudioEngine.unlock();
     setPaused(false);
-    resetLevel(false);
+    loadLevel(currentLevelIndex, false);
     restartBtn.blur();
   });
 }
@@ -702,7 +839,7 @@ if (startBtn) {
 if (retryBtn) {
   retryBtn.addEventListener("click", () => {
     AudioEngine.unlock();
-    resetLevel(false);
+    handleResultAction();
     retryBtn.blur();
   });
 }
@@ -721,7 +858,7 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
     if (e.code === "KeyR" && !e.repeat) {
       setPaused(false);
-      resetLevel(false);
+      loadLevel(currentLevelIndex, false);
     }
     return;
   }
@@ -735,10 +872,10 @@ window.addEventListener("keydown", (e) => {
       startGame();
       return;
     }
-  } else if (gameState === "won" || gameState === "caught" || gameState === "sealed") {
+  } else if (gameState === "sector_clear" || gameState === "won" || gameState === "caught" || gameState === "sealed") {
     if ((e.code === "Enter" || e.code === "Space") && !e.repeat) {
       e.preventDefault();
-      resetLevel(false);
+      handleResultAction();
       return;
     }
   } else if (gameState === "playing") {
@@ -748,7 +885,15 @@ window.addEventListener("keydown", (e) => {
     }
   }
 
-  if (e.code === "KeyR" && !e.repeat) resetLevel(false);
+  if (e.code === "KeyR" && !e.repeat) {
+    if (gameState === "won") {
+      campaignTotalTime = 0;
+      campaignTotalAlerts = 0;
+      loadLevel(0, false);
+    } else {
+      loadLevel(currentLevelIndex, false);
+    }
+  }
   if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
   if (e.code === "KeyN" && !e.repeat) cycleRenderMode();
 });
@@ -763,7 +908,14 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// --- Состояние уровня ---
+// --- Состояние уровня и кампании ---
+let currentLevelIndex = 0;
+let currentLevel = LEVELS[0];
+let currentEscapeDuration = LEVELS[0].escapeTime;
+let faultyLampIndex = LEVELS[0].faultyLampIdx;
+let campaignTotalTime = 0;
+let campaignTotalAlerts = 0;
+
 let player, stations, crates, drones, door, lamps, particles, dustMotes, steamVents;
 let cameraX, camLookAhead, time, runTime, alertCount, gameState, shake;
 let isPaused = false;
@@ -815,17 +967,16 @@ function togglePause() {
   setPaused(!isPaused);
 }
 
-const ESCAPE_DURATION = 18.0;
-const FAULTY_LAMP_INDEX = 2; // 3-я лампа по счету
-
-function createStationSkillCheck() {
+function createStationSkillCheck(lvl = currentLevel) {
+  const w = lvl ? lvl.skillCheckWidth : 0.20;
+  const spd = lvl ? lvl.skillCheckSpeed : 1.32;
   return {
     active: false,
     cursor: 0.05,
     dir: 1,
     zoneStart: 0.42,
-    zoneEnd: 0.62,
-    speed: 1.32,
+    zoneEnd: 0.42 + w,
+    speed: spd,
     nextTrigger: 0.24,
     triggeredCount: 0,
     windowTimer: 0,
@@ -834,13 +985,45 @@ function createStationSkillCheck() {
   };
 }
 
+function updateSectorUI(lvl = currentLevel) {
+  if (sectorEl) {
+    sectorEl.textContent = `${lvl.id} [${currentLevelIndex + 1}/${LEVELS.length}]`;
+    sectorEl.classList.remove("sector-amber", "sector-violet");
+    if (lvl.badgeClass) sectorEl.classList.add(lvl.badgeClass);
+  }
+  document.title = `KEF-934 // ${lvl.id}`;
+  if (pauseMetaEl) {
+    pauseMetaEl.textContent = `STANDBY MODE // ${lvl.id} // UNIT SV-09`;
+  }
+}
+
 function startGame() {
   AudioEngine.unlock();
   if (titleOverlay) titleOverlay.classList.add("hidden");
   if (resultOverlay) resultOverlay.classList.add("hidden");
+  if (currentLevelIndex === 0) {
+    campaignTotalTime = 0;
+    campaignTotalAlerts = 0;
+  }
   gameState = "playing";
   runTime = 0;
   alertCount = 0;
+  if (statusEl) {
+    statusEl.textContent = "СТАТУС: АКТИВЕН";
+    statusEl.style.color = "#4ade4a";
+  }
+}
+
+function handleResultAction() {
+  if (gameState === "sector_clear") {
+    loadLevel(currentLevelIndex + 1, false);
+  } else if (gameState === "won") {
+    campaignTotalTime = 0;
+    campaignTotalAlerts = 0;
+    loadLevel(0, false);
+  } else {
+    loadLevel(currentLevelIndex, false);
+  }
 }
 
 function showResultCard(outcome) {
@@ -848,9 +1031,13 @@ function showResultCard(outcome) {
   resultOverlay.classList.remove("hidden");
   if (titleOverlay) titleOverlay.classList.add("hidden");
 
-  const tStr = `${runTime.toFixed(1)}s`;
-  if (statTimeEl) statTimeEl.textContent = tStr;
-  if (statAlertsEl) statAlertsEl.textContent = String(alertCount);
+  const lvl = currentLevel;
+  const isCampaignWin = outcome === "won";
+  const displayTime = isCampaignWin ? campaignTotalTime : runTime;
+  const displayAlerts = isCampaignWin ? campaignTotalAlerts : alertCount;
+
+  if (statTimeEl) statTimeEl.textContent = `${displayTime.toFixed(1)}s`;
+  if (statAlertsEl) statAlertsEl.textContent = String(displayAlerts);
 
   if (resultTitle) {
     resultTitle.classList.remove("win", "fail");
@@ -859,29 +1046,49 @@ function showResultCard(outcome) {
     statRankEl.classList.remove("rank-S", "rank-A", "rank-B", "rank-F");
   }
 
-  if (outcome === "won") {
+  if (outcome === "sector_clear") {
+    const nextLvl = LEVELS[currentLevelIndex + 1];
     let rank = "B";
-    if (alertCount === 0 && runTime <= 38) rank = "S";
+    if (alertCount === 0 && runTime <= lvl.sRankTime) rank = "S";
     else if (alertCount <= 1) rank = "A";
 
-    if (resultMeta) resultMeta.textContent = "MISSION COMPLETE // SECTOR 09 ONLINE";
+    if (resultMeta) resultMeta.textContent = `SECTOR CLEAR // ${lvl.id} ONLINE [${currentLevelIndex + 1}/${LEVELS.length}]`;
     if (resultTitle) {
-      resultTitle.textContent = "СЕКТОР 09 ПРОЙДЕН";
+      resultTitle.textContent = `СЕКТОР ПРОЙДЕН // ПЕРЕХОД В ${nextLvl.id}`;
       resultTitle.classList.add("win");
     }
     if (resultSubtitle) {
-      resultSubtitle.textContent = rank === "S"
-        ? "Идеальное скрытное прохождение. Давление KEF-934 стабилизировано."
-        : rank === "A"
-          ? "Чистая операция. Все станции перезапущены, эвакуация успешна."
-          : "Сектор пройден. Станции KEF-934 выведены в штатный режим.";
+      resultSubtitle.textContent = `${nextLvl.title}. ${nextLvl.briefing}`;
     }
     if (statRankEl) {
       statRankEl.textContent = rank;
       statRankEl.classList.add(`rank-${rank}`);
     }
+    if (retryBtn) retryBtn.textContent = "[ ДАЛЕЕ ]";
+  } else if (outcome === "won") {
+    let rank = "B";
+    if (campaignTotalAlerts === 0 && campaignTotalTime <= 155) rank = "S";
+    else if (campaignTotalAlerts <= 2) rank = "A";
+
+    if (resultMeta) resultMeta.textContent = "CAMPAIGN COMPLETE // ALL SECTORS ONLINE [3/3]";
+    if (resultTitle) {
+      resultTitle.textContent = "КОМПЛЕКС KEF-934 СТАБИЛИЗИРОВАН";
+      resultTitle.classList.add("win");
+    }
+    if (resultSubtitle) {
+      resultSubtitle.textContent = rank === "S"
+        ? "Безупречное скрытное прохождение всех 3 секторов. Реакторы и ядро KEF-934 в норме."
+        : rank === "A"
+          ? "Отличная операция. Все 3 сектора перезапущены, эвакуация выполнена успешно."
+          : "Все 3 сектора пройдены. Станции KEF-934 выведены в штатный режим.";
+    }
+    if (statRankEl) {
+      statRankEl.textContent = rank;
+      statRankEl.classList.add(`rank-${rank}`);
+    }
+    if (retryBtn) retryBtn.textContent = "[ НАЧАТЬ СНАЧАЛА ]";
   } else if (outcome === "sealed") {
-    if (resultMeta) resultMeta.textContent = "LOCKDOWN // ESCAPE FAILED";
+    if (resultMeta) resultMeta.textContent = `LOCKDOWN // ${lvl.id} ESCAPE FAILED`;
     if (resultTitle) {
       resultTitle.textContent = "ШЛЮЗ ГЕРМЕТИЗИРОВАН";
       resultTitle.classList.add("fail");
@@ -891,8 +1098,9 @@ function showResultCard(outcome) {
       statRankEl.textContent = "—";
       statRankEl.classList.add("rank-F");
     }
+    if (retryBtn) retryBtn.textContent = "[ ПОВТОРИТЬ ]";
   } else {
-    if (resultMeta) resultMeta.textContent = "SECURITY BREACH // UNIT LOST";
+    if (resultMeta) resultMeta.textContent = `SECURITY BREACH // ${lvl.id} UNIT LOST`;
     if (resultTitle) {
       resultTitle.textContent = "ЮНИТ ОБНАРУЖЕН";
       resultTitle.classList.add("fail");
@@ -902,10 +1110,11 @@ function showResultCard(outcome) {
       statRankEl.textContent = "—";
       statRankEl.classList.add("rank-F");
     }
+    if (retryBtn) retryBtn.textContent = "[ ПОВТОРИТЬ ]";
   }
 }
 
-function initAmbientWorld() {
+function initAmbientWorld(lvl = currentLevel) {
   dustMotes = [];
   for (const lx of lamps) {
     for (let i = 0; i < 8; i++) {
@@ -921,15 +1130,29 @@ function initAmbientWorld() {
     }
   }
 
-  steamVents = [
-    { x: 330, timer: 1.4, active: 0 },
-    { x: 870, timer: 3.1, active: 0 },
-    { x: 1620, timer: 2.2, active: 0 },
-    { x: 2430, timer: 3.8, active: 0 },
-  ];
+  const ventXs = lvl && Array.isArray(lvl.steamVents) ? lvl.steamVents : [330, 870, 1620, 2430];
+  steamVents = ventXs.map((vx, i) => ({
+    x: vx,
+    timer: 1.2 + ((i * 1.37) % 2.9),
+    active: 0,
+  }));
 }
 
-function resetLevel(showTitle = false) {
+function loadLevel(index, showTitle = false) {
+  const safeIdx = Math.max(0, Math.min(LEVELS.length - 1, index));
+  currentLevelIndex = safeIdx;
+  currentLevel = LEVELS[safeIdx];
+  const lvl = currentLevel;
+
+  worldWidth = lvl.worldWidth;
+  currentEscapeDuration = lvl.escapeTime;
+  faultyLampIndex = Math.min(lvl.faultyLampIdx, lvl.lamps.length - 1);
+
+  buildDeterministicTileArrays(lvl);
+  if (typeof glRenderer.setSectorPalette === "function") {
+    glRenderer.setSectorPalette(lvl.ambientTint, lvl.clearRGB);
+  }
+
   isPaused = false;
   if (pauseOverlay) pauseOverlay.classList.add("hidden");
   if (pauseBtn) {
@@ -948,10 +1171,10 @@ function resetLevel(showTitle = false) {
   alarmSoundTimer = 0;
   hitstopTimer = 0;
   escapeMode = false;
-  escapeTimer = ESCAPE_DURATION;
+  escapeTimer = currentEscapeDuration;
   sirenTimer = 0;
   faultyLampState = { cooldown: 2.4, flickerTimer: 0, brightness: 1 };
-  gameState = showTitle ? "title" : "playing"; // title | playing | caught | won | sealed
+  gameState = showTitle ? "title" : "playing"; // title | playing | sector_clear | caught | won | sealed
   particles = [];
 
   clearHeldInputs();
@@ -962,15 +1185,6 @@ function resetLevel(showTitle = false) {
 
   if (titleOverlay) titleOverlay.classList.toggle("hidden", !showTitle);
   if (resultOverlay) resultOverlay.classList.add("hidden");
-
-  if (objectiveEl) {
-    objectiveEl.classList.remove("escape-alert");
-    objectiveEl.textContent = "ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [0 / 2]";
-  }
-  if (statusEl) {
-    statusEl.textContent = showTitle ? "СТАТУС: ОЖИДАНИЕ" : "СТАТУС: АКТИВЕН";
-    statusEl.style.color = showTitle ? "#5ceaea" : "#4ade4a";
-  }
 
   player = {
     x: 150,
@@ -985,57 +1199,56 @@ function resetLevel(showTitle = false) {
     alert: 0,
   };
 
-  crates = [
-    { x: 460, w: 168, h: 148 },
-    { x: 960, w: 168, h: 148 },
-    { x: 1470, w: 168, h: 148 },
-    { x: 1940, w: 168, h: 148 },
-    { x: 2300, w: 168, h: 148 },
-  ];
+  crates = lvl.crates.map((cx) => ({ x: cx, w: 168, h: 148 }));
 
-  stations = [
-    { id: "PUMP A", x: 1180, h: 285, progress: 0, done: false, hacking: false, flashTimer: 0, flashColor: "orange", skillCheck: createStationSkillCheck() },
-    { id: "PUMP B", x: 2130, h: 285, progress: 0, done: false, hacking: false, flashTimer: 0, flashColor: "orange", skillCheck: createStationSkillCheck() },
-  ];
+  stations = lvl.stations.map((stCfg, i) => ({
+    id: stCfg.id || `PUMP ${String.fromCharCode(65 + i)}`,
+    x: stCfg.x,
+    h: 285,
+    progress: 0,
+    done: false,
+    hacking: false,
+    flashTimer: 0,
+    flashColor: "orange",
+    skillCheck: createStationSkillCheck(lvl),
+  }));
 
-  drones = [
-    {
-      x: 640,
-      y: 170,
-      minX: 430,
-      maxX: 1120,
-      baseSpeed: 125,
-      speed: 125,
-      dir: 1,
-      coneW: 210,
-      state: "PATROL",
-      suspiciousTimer: 0,
-      lastSeenX: 640,
-      investigateX: null,
-      aimX: 705,
-      hadContact: false,
-    },
-    {
-      x: 1850,
-      y: 165,
-      minX: 1420,
-      maxX: 2380,
-      baseSpeed: 155,
-      speed: 155,
-      dir: -1,
-      coneW: 230,
-      state: "PATROL",
-      suspiciousTimer: 0,
-      lastSeenX: 1850,
-      investigateX: null,
-      aimX: 1785,
-      hadContact: false,
-    },
-  ];
+  drones = lvl.drones.map((dCfg) => ({
+    x: dCfg.x,
+    y: dCfg.y || 168,
+    minX: dCfg.minX,
+    maxX: dCfg.maxX,
+    baseSpeed: dCfg.speed,
+    speed: dCfg.speed,
+    scanSpeed: dCfg.scanSpeed || 4.4,
+    dir: dCfg.dir || 1,
+    coneW: dCfg.coneW || 220,
+    state: "PATROL",
+    suspiciousTimer: 0,
+    lastSeenX: dCfg.x,
+    investigateX: null,
+    aimX: dCfg.x + (dCfg.dir || 1) * 65,
+    hadContact: false,
+  }));
 
-  door = { x: 2600, w: 170, h: 330, open: false, animProgress: 0 };
-  lamps = [240, 740, 1240, 1740, 2240, 2600];
-  initAmbientWorld();
+  door = { x: lvl.doorX, w: 170, h: 330, open: false, animProgress: 0 };
+  lamps = lvl.lamps.slice();
+
+  updateSectorUI(lvl);
+  if (objectiveEl) {
+    objectiveEl.classList.remove("escape-alert");
+    objectiveEl.textContent = `ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [0 / ${stations.length}]`;
+  }
+  if (statusEl) {
+    statusEl.textContent = showTitle ? "СТАТУС: ОЖИДАНИЕ" : "СТАТУС: АКТИВЕН";
+    statusEl.style.color = showTitle ? "#5ceaea" : "#4ade4a";
+  }
+
+  initAmbientWorld(lvl);
+}
+
+function resetLevel(showTitle = false) {
+  loadLevel(currentLevelIndex, showTitle);
 }
 
 function completeStation(st) {
@@ -1129,7 +1342,7 @@ function triggerSkillCheckImpulse() {
   }
 }
 
-resetLevel(true);
+loadLevel(0, true);
 
 function spawnParticle(x, y, vx, vy, color, life, size, gravity = 0) {
   particles.push({ x, y, vx, vy, color, life, maxLife: life, size, gravity });
@@ -1283,18 +1496,18 @@ function update(dt) {
     }
   }
 
-  // Мерцающая 3-я лампа со вспышкой мелких искр и тихим треском
+  // Мерцающая аварийная лампа со вспышкой мелких искр и тихим треском
   if (faultyLampState.flickerTimer > 0) {
     faultyLampState.flickerTimer -= dt;
     faultyLampState.brightness = Math.random() < 0.45 ? 0.14 : 0.95;
-    const flx = lamps[FAULTY_LAMP_INDEX];
-    if (Math.random() < dt * 26) {
+    const flx = lamps[faultyLampIndex];
+    if (flx !== undefined && Math.random() < dt * 26) {
       spawnParticle(
         flx + (Math.random() - 0.5) * 66,
         56 + Math.random() * 10,
         (Math.random() - 0.5) * 140,
         35 + Math.random() * 80,
-        escapeMode ? "#ff9b70" : "#b8fbff",
+        escapeMode ? "#ff9b70" : `rgb(${currentLevel.dustRGB})`,
         0.28 + Math.random() * 0.25,
         1.8 + Math.random() * 1.4,
         320
@@ -1306,8 +1519,8 @@ function update(dt) {
     if (faultyLampState.cooldown <= 0) {
       faultyLampState.flickerTimer = 0.34 + Math.random() * 0.32;
       faultyLampState.cooldown = 3.2 + Math.random() * 3.6;
-      const flx = lamps[FAULTY_LAMP_INDEX];
-      if (Math.abs(flx - (cameraX + canvas.width * 0.5)) < 820) {
+      const flx = lamps[faultyLampIndex];
+      if (flx !== undefined && Math.abs(flx - (cameraX + canvas.width * 0.5)) < 820) {
         AudioEngine.playSparkCrackle();
       }
     }
@@ -1351,7 +1564,7 @@ function update(dt) {
   if (moveRight) { targetVx = maxSpeed; player.facing = 1; }
 
   player.vx += (targetVx - player.vx) * Math.min(1, dt * 12);
-  player.x = Math.max(70, Math.min(door.open ? WORLD_WIDTH - 90 : door.x - 85, player.x + player.vx * dt));
+  player.x = Math.max(70, Math.min(door.open ? worldWidth - 90 : door.x - 85, player.x + player.vx * dt));
 
   // Проверка укрытия за контейнером или в зоне его тени от дрона
   player.concealed = false;
@@ -1408,11 +1621,13 @@ function update(dt) {
 
       // Запуск окна калибровки (Skill-Check) 1–2 раза за цикл взлома
       if (!sc.active && sc.triggeredCount < 2 && st.progress >= sc.nextTrigger && st.progress < 0.88) {
+        const zoneW = currentLevel.skillCheckWidth;
         sc.active = true;
         sc.cursor = 0.04;
         sc.dir = 1;
-        sc.zoneStart = 0.34 + Math.random() * 0.28;
-        sc.zoneEnd = sc.zoneStart + 0.20;
+        sc.speed = currentLevel.skillCheckSpeed;
+        sc.zoneStart = 0.34 + Math.random() * Math.max(0.12, 0.52 - zoneW);
+        sc.zoneEnd = sc.zoneStart + zoneW;
         sc.windowTimer = 3.2;
         sc.triggeredCount += 1;
         sc.nextTrigger = sc.triggeredCount === 1 ? 0.62 : 2.0;
@@ -1486,7 +1701,7 @@ function update(dt) {
   door.open = doneCount === stations.length;
   if (door.open && !wasDoorOpen) {
     escapeMode = true;
-    escapeTimer = ESCAPE_DURATION;
+    escapeTimer = currentEscapeDuration;
     sirenTimer = 0.35;
     shake = Math.max(shake, 11);
     AudioEngine.playDoorOpen();
@@ -1575,7 +1790,7 @@ function update(dt) {
           d.dir = d.lastSeenX >= d.x ? 1 : -1;
         }
 
-        const swayTarget = d.lastSeenX + Math.sin(time * 4.4 + d.minX) * 42;
+        const swayTarget = d.lastSeenX + Math.sin(time * (d.scanSpeed || 4.4) + d.minX) * 42;
         d.aimX += (swayTarget - d.aimX) * Math.min(1, dt * 6);
         if (d.suspiciousTimer <= 0) {
           d.state = "PATROL";
@@ -1612,19 +1827,26 @@ function update(dt) {
     alarmSoundTimer = 0;
   }
 
-  // Победа — вход в открытый шлюз
+  // Прохождение сектора / финал кампании — вход в открытый шлюз
   if (door.open && Math.abs(player.x - door.x) < 55) {
-    gameState = "won";
+    campaignTotalTime += runTime;
+    campaignTotalAlerts += alertCount;
     escapeMode = false;
     if (objectiveEl) objectiveEl.classList.remove("escape-alert");
     AudioEngine.playWin();
-    showResultCard("won");
+    if (currentLevelIndex < LEVELS.length - 1) {
+      gameState = "sector_clear";
+      showResultCard("sector_clear");
+    } else {
+      gameState = "won";
+      showResultCard("won");
+    }
   }
 
   // Плавное упреждение камеры (look-ahead ~85–105 px в сторону движения игрока)
   const desiredLookAhead = player.facing * (Math.abs(player.vx) > 20 ? 104 : 84);
   camLookAhead += (desiredLookAhead - camLookAhead) * Math.min(1, dt * 3.4);
-  const targetCam = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, player.x + camLookAhead - canvas.width * 0.42));
+  const targetCam = Math.max(0, Math.min(worldWidth - canvas.width, player.x + camLookAhead - canvas.width * 0.42));
   cameraX += (targetCam - cameraX) * Math.min(1, dt * 5.8);
 
   // HUD
@@ -1662,14 +1884,15 @@ function buildSceneLights(sx, sy) {
   const viewMargin = 460;
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
 
-  // 1) Потолочные лампы (холодные циановые сверху вниз; в EMERGENCY ESCAPE — пульсирующий красный)
+  // 1) Потолочные лампы (цвет зависит от сектора; в EMERGENCY ESCAPE — пульсирующий красный)
+  const [lr, lg, lb] = currentLevel.lampColor;
   for (let idx = 0; idx < lamps.length; idx++) {
     const lx = lamps[idx];
     const scrX = lx - cameraX + sx;
     if (scrX < -viewMargin || scrX > canvas.width + viewMargin) continue;
 
     const baseFlicker = 0.90 + Math.sin(time * 5 + lx) * 0.06;
-    const faultMult = idx === FAULTY_LAMP_INDEX ? faultyLampState.brightness : 1;
+    const faultMult = idx === faultyLampIndex ? faultyLampState.brightness : 1;
     const intensity = (escapeMode ? 1.45 * emergencyPulse : 1.25 * baseFlicker) * faultMult;
 
     lights.push({
@@ -1677,9 +1900,9 @@ function buildSceneLights(sx, sy) {
       y: 64 + sy,
       z: 105,
       radius: 560,
-      r: escapeMode ? 1.0 : 0.42,
-      g: escapeMode ? 0.16 : 0.88,
-      b: escapeMode ? 0.14 : 0.98,
+      r: escapeMode ? 1.0 : lr,
+      g: escapeMode ? 0.16 : lg,
+      b: escapeMode ? 0.14 : lb,
       intensity,
       spot: true,
       dirX: 0,
@@ -1688,16 +1911,16 @@ function buildSceneLights(sx, sy) {
       outerAngle: 1.05,
     });
 
-    // Вспышка искр на мерцающей 3-й лампе
-    if (idx === FAULTY_LAMP_INDEX && faultyLampState.flickerTimer > 0 && faultyLampState.brightness > 0.5) {
+    // Вспышка искр на мерцающей лампе
+    if (idx === faultyLampIndex && faultyLampState.flickerTimer > 0 && faultyLampState.brightness > 0.5) {
       lights.push({
         x: scrX,
         y: 68 + sy,
         z: 80,
         radius: 260,
-        r: escapeMode ? 1.0 : 0.82,
-        g: escapeMode ? 0.52 : 0.96,
-        b: escapeMode ? 0.32 : 1.0,
+        r: escapeMode ? 1.0 : Math.min(1, lr + 0.28),
+        g: escapeMode ? 0.52 : Math.min(1, lg + 0.18),
+        b: escapeMode ? 0.32 : Math.min(1, lb + 0.18),
         intensity: 1.15,
         spot: false,
       });
@@ -1867,11 +2090,11 @@ function renderFarParallaxBackdrop(sx, sy) {
   const halfSy = sy * 0.5;
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
 
-  // 1) Тёмно-синий / графитовый градиент глубины комплекса
+  // 1) Градиент глубины комплекса (адаптирован к палитре сектора)
   const skyGrad = fctx.createLinearGradient(0, 0, 0, H);
   skyGrad.addColorStop(0, "#05090e");
-  skyGrad.addColorStop(0.45, escapeMode ? "#161016" : "#0b1620");
-  skyGrad.addColorStop(0.82, escapeMode ? "#1f1215" : "#122330");
+  skyGrad.addColorStop(0.45, escapeMode ? "#161016" : currentLevel.farSkyMid);
+  skyGrad.addColorStop(0.82, escapeMode ? "#1f1215" : currentLevel.farSkyLow);
   skyGrad.addColorStop(1, "#070c11");
   fctx.fillStyle = skyGrad;
   fctx.fillRect(0, 0, W, H);
@@ -1910,10 +2133,10 @@ function renderFarParallaxBackdrop(sx, sy) {
     fctx.fillRect(x - 2, topY + 34, sw + 4, 4);
     fctx.fillRect(x - 2, topY + 78, sw + 4, 4);
 
-    // Тонкий холодный контрсвет по левому краю резервуара
+    // Тонкий контрсвет по левому краю резервуара
     fctx.fillStyle = escapeMode
       ? `rgba(210, 52, 48, ${0.14 + 0.10 * emergencyPulse})`
-      : "rgba(92, 175, 200, 0.14)";
+      : `rgba(${currentLevel.farRimRGB}, 0.14)`;
     fctx.fillRect(x + 2, topY, 2, sh);
 
     // Редкие медленно мигающие красные габаритные огни на верхушках силосов
@@ -1979,7 +2202,7 @@ function renderFarParallaxBackdrop(sx, sy) {
     fctx.fillRect(cx, 0, cw, H);
     fctx.fillStyle = escapeMode
       ? `rgba(185, 36, 36, ${0.12 + 0.08 * emergencyPulse})`
-      : "rgba(86, 148, 170, 0.11)";
+      : `rgba(${currentLevel.farRimRGB}, 0.11)`;
     fctx.fillRect(cx + 1, 0, 1.5, H);
 
     // Поперечные рёбра колонны
@@ -2023,7 +2246,7 @@ function renderFarParallaxBackdrop(sx, sy) {
   fogGrad.addColorStop(0, "rgba(10, 18, 26, 0.08)");
   fogGrad.addColorStop(0.6, escapeMode
     ? `rgba(110, 20, 22, ${0.14 + 0.10 * emergencyPulse})`
-    : "rgba(18, 36, 48, 0.26)");
+    : `rgba(${currentLevel.farFogRGB}, 0.26)`);
   fogGrad.addColorStop(1, "rgba(7, 11, 16, 0.62)");
   fctx.fillStyle = fogGrad;
   fctx.fillRect(0, 0, W, H);
@@ -2113,7 +2336,7 @@ function renderWebGLWorld(sx, sy) {
     const lx = lamps[idx];
     const scrX = lx - cameraX + sx;
     if (scrX < -160 || scrX > canvas.width + 160) continue;
-    const isDimFault = idx === FAULTY_LAMP_INDEX && faultyLampState.brightness < 0.5;
+    const isDimFault = idx === faultyLampIndex && faultyLampState.brightness < 0.5;
     glRenderer.drawSprite("lamp", {
       x: scrX - 76,
       y: 18 + sy,
@@ -2333,11 +2556,14 @@ function drawFloor(glActive) {
 
 function drawLamps(glActive) {
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+  const coneRGB = currentLevel.lampConeRGB;
+  const dustRGB = currentLevel.dustRGB;
+  const tubeTint = currentLevel.lampTubeTint;
 
   for (let idx = 0; idx < lamps.length; idx++) {
     const lx = lamps[idx];
     const baseFlicker = 0.88 + Math.sin(time * 5 + lx) * 0.06;
-    const faultMult = idx === FAULTY_LAMP_INDEX ? faultyLampState.brightness : 1;
+    const faultMult = idx === faultyLampIndex ? faultyLampState.brightness : 1;
     const intensity = escapeMode ? emergencyPulse * faultMult : baseFlicker * faultMult;
 
     if (!glActive) {
@@ -2346,7 +2572,7 @@ function drawLamps(glActive) {
       } else {
         ctx.fillStyle = "#263038";
         ctx.fillRect(lx - 54, 18, 108, 22);
-        ctx.fillStyle = escapeMode ? "#ff2a2a" : "#5ceaea";
+        ctx.fillStyle = escapeMode ? "#ff2a2a" : `rgb(${coneRGB})`;
         ctx.fillRect(lx - 40, 38, 80, 5);
       }
     }
@@ -2354,9 +2580,12 @@ function drawLamps(glActive) {
     if (escapeMode) {
       ctx.fillStyle = `rgba(255, 36, 36, ${0.72 * intensity})`;
       ctx.fillRect(lx - 54, 62, 108, 12);
-    } else if (idx === FAULTY_LAMP_INDEX && faultMult < 0.5) {
+    } else if (idx === faultyLampIndex && faultMult < 0.5) {
       ctx.fillStyle = "rgba(8, 12, 16, 0.72)";
       ctx.fillRect(lx - 54, 60, 108, 16);
+    } else if (tubeTint) {
+      ctx.fillStyle = tubeTint;
+      ctx.fillRect(lx - 54, 62, 108, 12);
     }
 
     const cone = ctx.createRadialGradient(lx, 45, 10, lx, 250, 330);
@@ -2364,8 +2593,8 @@ function drawLamps(glActive) {
       cone.addColorStop(0, `rgba(235, 36, 36, ${0.22 * intensity})`);
       cone.addColorStop(1, "rgba(235, 36, 36, 0)");
     } else {
-      cone.addColorStop(0, `rgba(110, 210, 225, ${0.14 * intensity})`);
-      cone.addColorStop(1, "rgba(110, 210, 225, 0)");
+      cone.addColorStop(0, `rgba(${coneRGB}, ${0.15 * intensity})`);
+      cone.addColorStop(1, `rgba(${coneRGB}, 0)`);
     }
     ctx.fillStyle = cone;
     ctx.beginPath();
@@ -2384,12 +2613,12 @@ function drawLamps(glActive) {
     const dist = Math.abs(m.x - m.lampX);
     if (dist > halfW) continue;
     const edgeFade = 1 - dist / halfW;
-    const isFaulty = m.lampX === lamps[FAULTY_LAMP_INDEX];
+    const isFaulty = m.lampX === lamps[faultyLampIndex];
     const lampAlpha = isFaulty ? faultyLampState.brightness : 1;
     const alpha = (0.12 + 0.24 * edgeFade) * lampAlpha * (escapeMode ? emergencyPulse : 1);
     ctx.fillStyle = escapeMode
       ? `rgba(255, 120, 110, ${alpha})`
-      : `rgba(175, 232, 240, ${alpha})`;
+      : `rgba(${dustRGB}, ${alpha})`;
     ctx.beginPath();
     ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
     ctx.fill();
