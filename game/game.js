@@ -37,11 +37,17 @@ const spriteFiles = {
   station: "assets/sprites/PROP_Station_KEF934.png",
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle.png",
   playerHide: "assets/sprites/CHR_ServiceUnit_hide.png",
+  playerMove: "assets/sprites/CHR_ServiceUnit_move_sheet.png",
+  playerHack: "assets/sprites/CHR_ServiceUnit_hack_sheet.png",
   drone: "assets/sprites/CHR_PatrolDrone.png",
   floor: "assets/sprites/ENV_ConcreteFloor.png",
+  floorVar1: "assets/sprites/ENV_ConcreteFloor_var1.png",
   wall: "assets/sprites/ENV_BrutalistWall.png",
+  wallVar1: "assets/sprites/ENV_BrutalistWall_var1.png",
+  wallVar2: "assets/sprites/ENV_BrutalistWall_var2.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open.png",
+  doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet.png",
   crate: "assets/sprites/PROP_CoverCrate.png",
   lamp: "assets/sprites/PROP_OverheadLamp.png",
 };
@@ -49,14 +55,42 @@ const spriteFiles = {
 const normalFiles = {
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle_N.png",
   playerHide: "assets/sprites/CHR_ServiceUnit_hide_N.png",
+  playerMove: "assets/sprites/CHR_ServiceUnit_move_sheet_N.png",
+  playerHack: "assets/sprites/CHR_ServiceUnit_hack_sheet_N.png",
   drone: "assets/sprites/CHR_PatrolDrone_N.png",
   floor: "assets/sprites/ENV_ConcreteFloor_N.png",
+  floorVar1: "assets/sprites/ENV_ConcreteFloor_var1_N.png",
   wall: "assets/sprites/ENV_BrutalistWall_N.png",
+  wallVar1: "assets/sprites/ENV_BrutalistWall_var1_N.png",
+  wallVar2: "assets/sprites/ENV_BrutalistWall_var2_N.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed_N.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open_N.png",
+  doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet_N.png",
   crate: "assets/sprites/PROP_CoverCrate_N.png",
   lamp: "assets/sprites/PROP_OverheadLamp_N.png",
 };
+
+// Детерминированные ритмичные паттерны чередования тайлов (без мерцания)
+const WALL_TILE_PATTERN = ["wall", "wallVar1", "wall", "wallVar2", "wallVar1", "wall", "wallVar2"];
+const FLOOR_TILE_PATTERN = ["floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floor"];
+
+function getWallTileKey(tileIdx) {
+  const n = WALL_TILE_PATTERN.length;
+  const key = WALL_TILE_PATTERN[((tileIdx % n) + n) % n];
+  return isReady(key) ? key : "wall";
+}
+
+function getFloorTileKey(tileIdx) {
+  const n = FLOOR_TILE_PATTERN.length;
+  const key = FLOOR_TILE_PATTERN[((tileIdx % n) + n) % n];
+  return isReady(key) ? key : "floor";
+}
+
+// Офскрин-канвас для дальнего параллакс-фона (0.3x), видимого сквозь прозрачные окна стен
+const farBgCanvas = document.createElement("canvas");
+farBgCanvas.width = 640;
+farBgCanvas.height = 320;
+const farBgCtx = farBgCanvas.getContext("2d");
 
 const sprites = {};
 for (const [key, src] of Object.entries(spriteFiles)) {
@@ -80,7 +114,7 @@ function isReady(key) {
 // --- WebGL 2.5D Normal-Mapped Renderer + Debug Modes ([N]) ---
 const glRenderer = typeof WebGLLightingRenderer === "function"
   ? new WebGLLightingRenderer(glCanvas)
-  : { available: false, debugMode: 0, syncSprite: () => false, hasSprite: () => false, setDebugMode: () => {} };
+  : { available: false, debugMode: 0, syncSprite: () => false, hasSprite: () => false, setDebugMode: () => {}, endFrame: () => {} };
 
 const RENDER_MODE_LABELS = ["LIT 2.5D", "NORMAL MAP", "UNLIT"];
 let renderMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
@@ -946,6 +980,8 @@ function resetLevel(showTitle = false) {
     height: 124,
     hiding: false,
     concealed: false,
+    isHacking: false,
+    animTime: 0,
     alert: 0,
   };
 
@@ -997,7 +1033,7 @@ function resetLevel(showTitle = false) {
     },
   ];
 
-  door = { x: 2600, w: 170, h: 330, open: false };
+  door = { x: 2600, w: 170, h: 330, open: false, animProgress: 0 };
   lamps = [240, 740, 1240, 1740, 2240, 2600];
   initAmbientWorld();
 }
@@ -1364,6 +1400,9 @@ function update(dt) {
     if (near && interact && !player.hiding) {
       activeHack = true;
       st.hacking = true;
+      if (Math.abs(st.x - player.x) > 8) {
+        player.facing = st.x >= player.x ? 1 : -1;
+      }
       st.progress = Math.min(1, st.progress + dt * 0.36);
       activeHackProgress = st.progress;
 
@@ -1412,6 +1451,22 @@ function update(dt) {
     }
   }
 
+  player.isHacking = activeHack;
+
+  // Таймеры 3D-анимаций игрока (move_sheet ~10–12 FPS, hack_sheet ~8 FPS; на паузе замирают)
+  if (!player.hiding) {
+    if (player.isHacking) {
+      player.animTime += dt * 8.0;
+    } else if (Math.abs(player.vx) > 22) {
+      const moveFps = 8.5 + (Math.min(275, Math.abs(player.vx)) / 275) * 3.5;
+      player.animTime += dt * moveFps;
+    } else {
+      player.animTime = 0;
+    }
+  } else {
+    player.animTime = 0;
+  }
+
   if (touchImpulseBtn) {
     touchImpulseBtn.classList.toggle("ready", anySkillCheckActive);
   }
@@ -1437,6 +1492,11 @@ function update(dt) {
     AudioEngine.playDoorOpen();
   }
 
+  // Плавная анимация открытия шлюза (6 кадров за ~0.9 сек, фиксация на последнем кадре)
+  if (door.open && door.animProgress < 1) {
+    door.animProgress = Math.min(1, door.animProgress + dt / 0.90);
+  }
+
   // Фаза EMERGENCY ESCAPE: таймер герметизации + цикличная сирена
   if (escapeMode) {
     escapeTimer = Math.max(0, escapeTimer - dt);
@@ -1447,6 +1507,7 @@ function update(dt) {
     }
     if (escapeTimer <= 0) {
       door.open = false;
+      door.animProgress = 0;
       gameState = "sealed";
       shake = 14;
       AudioEngine.playDoorSeal();
@@ -1797,6 +1858,201 @@ function buildSceneLights(sx, sy) {
   return lights;
 }
 
+// --- Дальний индустриальный параллакс-фон (0.3x) за прозрачными окнами ---
+function renderFarParallaxBackdrop(sx, sy) {
+  const fctx = farBgCtx;
+  const W = farBgCanvas.width;
+  const H = farBgCanvas.height;
+  const halfSx = sx * 0.5;
+  const halfSy = sy * 0.5;
+  const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+
+  // 1) Тёмно-синий / графитовый градиент глубины комплекса
+  const skyGrad = fctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, "#05090e");
+  skyGrad.addColorStop(0.45, escapeMode ? "#161016" : "#0b1620");
+  skyGrad.addColorStop(0.82, escapeMode ? "#1f1215" : "#122330");
+  skyGrad.addColorStop(1, "#070c11");
+  fctx.fillStyle = skyGrad;
+  fctx.fillRect(0, 0, W, H);
+
+  fctx.save();
+  fctx.translate(halfSx, halfSy);
+
+  // 2) Сверхдальний слой (0.18x): гигантские цилиндрические резервуары-силосы
+  const farShift = cameraX * 0.18 * 0.5;
+  const siloSpan = 220;
+  const sStart = Math.floor((farShift - 120) / siloSpan);
+  const sEnd = Math.ceil((farShift + W + 120) / siloSpan);
+
+  for (let i = sStart; i <= sEnd; i++) {
+    const seed = Math.abs(i * 73 + 17) % 5;
+    const x = i * siloSpan - farShift + 24;
+    const sw = 72 + (seed % 3) * 20;
+    const sh = 148 + (seed % 4) * 24;
+    const topY = H - 30 - sh;
+
+    // Цилиндрический объём резервуара
+    const sGrad = fctx.createLinearGradient(x, 0, x + sw, 0);
+    sGrad.addColorStop(0, "#081017");
+    sGrad.addColorStop(0.32, "#13222e");
+    sGrad.addColorStop(0.72, "#0b151e");
+    sGrad.addColorStop(1, "#060b10");
+    fctx.fillStyle = sGrad;
+    fctx.fillRect(x, topY, sw, sh);
+
+    // Скруглённый купол и обручи силоса
+    fctx.beginPath();
+    fctx.ellipse(x + sw * 0.5, topY, sw * 0.5, 11, 0, Math.PI, 0);
+    fctx.fill();
+
+    fctx.fillStyle = "rgba(5, 9, 13, 0.72)";
+    fctx.fillRect(x - 2, topY + 34, sw + 4, 4);
+    fctx.fillRect(x - 2, topY + 78, sw + 4, 4);
+
+    // Тонкий холодный контрсвет по левому краю резервуара
+    fctx.fillStyle = escapeMode
+      ? `rgba(210, 52, 48, ${0.14 + 0.10 * emergencyPulse})`
+      : "rgba(92, 175, 200, 0.14)";
+    fctx.fillRect(x + 2, topY, 2, sh);
+
+    // Редкие медленно мигающие красные габаритные огни на верхушках силосов
+    if (seed === 0 || seed === 2 || seed === 4) {
+      const bx = x + sw * 0.5;
+      const by = topY - 12;
+      fctx.fillStyle = "#080d12";
+      fctx.fillRect(bx - 1, by, 2, 12);
+
+      const blinkRate = escapeMode ? 5.4 : 1.35;
+      const blink = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(time * blinkRate + i * 2.1), 2.2);
+      const glowR = escapeMode ? 18 : 13;
+      const bGrad = fctx.createRadialGradient(bx, by, 0.5, bx, by, glowR);
+      bGrad.addColorStop(0, `rgba(255, 48, 42, ${0.95 * blink})`);
+      bGrad.addColorStop(0.35, `rgba(235, 32, 32, ${0.42 * blink})`);
+      bGrad.addColorStop(1, "rgba(235, 32, 32, 0)");
+      fctx.fillStyle = bGrad;
+      fctx.beginPath();
+      fctx.arc(bx, by, glowR, 0, Math.PI * 2);
+      fctx.fill();
+
+      fctx.fillStyle = `rgba(255, 195, 190, ${0.9 * blink})`;
+      fctx.fillRect(bx - 1, by - 1, 2, 2);
+    }
+  }
+
+  // 3) Основной дальний слой (0.3x): фермы мостовых кранов, колонны и переходы
+  const midShift = cameraX * 0.30 * 0.5;
+  const colSpan = 260;
+  const cStart = Math.floor((midShift - 160) / colSpan);
+  const cEnd = Math.ceil((midShift + W + 160) / colSpan);
+
+  // Горизонтальная решётчатая ферма кран-балки
+  const trussY = 74;
+  const trussH = 22;
+  fctx.strokeStyle = "rgba(9, 15, 21, 0.92)";
+  fctx.fillStyle = "rgba(8, 13, 19, 0.90)";
+  fctx.fillRect(-20, trussY, W + 40, 3);
+  fctx.fillRect(-20, trussY + trussH, W + 40, 3);
+
+  fctx.lineWidth = 1.6;
+  const diagStep = 24;
+  const dStart = Math.floor((midShift - 40) / diagStep);
+  const dEnd = Math.ceil((midShift + W + 40) / diagStep);
+  fctx.beginPath();
+  for (let di = dStart; di <= dEnd; di++) {
+    const dx1 = di * diagStep - midShift;
+    const dx2 = dx1 + diagStep;
+    fctx.moveTo(dx1, trussY + 2);
+    fctx.lineTo(dx2, trussY + trussH);
+    fctx.moveTo(dx2, trussY + 2);
+    fctx.lineTo(dx1, trussY + trussH);
+  }
+  fctx.stroke();
+
+  // Вертикальные массивные колонны и крановые каретки (0.3x)
+  for (let i = cStart; i <= cEnd; i++) {
+    const cx = i * colSpan - midShift;
+    const cw = 22 + (Math.abs(i * 19) % 2) * 10;
+
+    // Вертикальная несущая колонна комплекса
+    fctx.fillStyle = "rgba(7, 12, 17, 0.92)";
+    fctx.fillRect(cx, 0, cw, H);
+    fctx.fillStyle = escapeMode
+      ? `rgba(185, 36, 36, ${0.12 + 0.08 * emergencyPulse})`
+      : "rgba(86, 148, 170, 0.11)";
+    fctx.fillRect(cx + 1, 0, 1.5, H);
+
+    // Поперечные рёбра колонны
+    fctx.fillStyle = "rgba(13, 22, 30, 0.85)";
+    for (let ry = 42; ry < H; ry += 46) {
+      fctx.fillRect(cx - 2, ry, cw + 4, 4);
+    }
+
+    // Силуэт крановой тележки с тросами под фермой на каждом втором пролёте
+    if (Math.abs(i) % 2 === 1) {
+      const tx = cx + colSpan * 0.48;
+      fctx.fillStyle = "rgba(8, 13, 19, 0.94)";
+      fctx.fillRect(tx - 18, trussY + trussH + 2, 36, 12);
+      fctx.strokeStyle = "rgba(14, 24, 32, 0.85)";
+      fctx.lineWidth = 1.1;
+      fctx.beginPath();
+      fctx.moveTo(tx - 6, trussY + trussH + 14);
+      fctx.lineTo(tx - 6, trussY + trussH + 58);
+      fctx.moveTo(tx + 6, trussY + trussH + 14);
+      fctx.lineTo(tx + 6, trussY + trussH + 58);
+      fctx.stroke();
+      fctx.fillRect(tx - 9, trussY + trussH + 56, 18, 9);
+
+      // Габаритный красный огонёк на кран-балке
+      const blinkRate = escapeMode ? 6.2 : 1.7;
+      const blink = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(time * blinkRate + i * 3.7), 2.0);
+      const bGrad = fctx.createRadialGradient(tx, trussY + trussH + 8, 0.5, tx, trussY + trussH + 8, 12);
+      bGrad.addColorStop(0, `rgba(255, 42, 42, ${0.9 * blink})`);
+      bGrad.addColorStop(1, "rgba(255, 42, 42, 0)");
+      fctx.fillStyle = bGrad;
+      fctx.beginPath();
+      fctx.arc(tx, trussY + trussH + 8, 12, 0, Math.PI * 2);
+      fctx.fill();
+    }
+  }
+
+  fctx.restore();
+
+  // 4) Лёгкий индустриальный туман глубины (в EMERGENCY ESCAPE с тревожным красным подтоном)
+  const fogGrad = fctx.createLinearGradient(0, H * 0.25, 0, H);
+  fogGrad.addColorStop(0, "rgba(10, 18, 26, 0.08)");
+  fogGrad.addColorStop(0.6, escapeMode
+    ? `rgba(110, 20, 22, ${0.14 + 0.10 * emergencyPulse})`
+    : "rgba(18, 36, 48, 0.26)");
+  fogGrad.addColorStop(1, "rgba(7, 11, 16, 0.62)");
+  fctx.fillStyle = fogGrad;
+  fctx.fillRect(0, 0, W, H);
+}
+
+// Хелперы выбора активного спрайт-шита и кадра (с безопасным откатом на статичный спрайт)
+function getPlayerRenderFrame(forWebGL) {
+  const readyFn = (k) => isReady(k) && (!forWebGL || glRenderer.hasSprite(k));
+  if (player.hiding) {
+    return { key: "playerHide", frameIndex: 0, frameCount: 1, drawH: 91, usesSheet: false };
+  }
+  if (player.isHacking && readyFn("playerHack")) {
+    return { key: "playerHack", frameIndex: Math.floor(player.animTime) % 4, frameCount: 4, drawH: 132, usesSheet: true };
+  }
+  if (Math.abs(player.vx) > 22 && readyFn("playerMove")) {
+    return { key: "playerMove", frameIndex: Math.floor(player.animTime) % 4, frameCount: 4, drawH: 132, usesSheet: true };
+  }
+  return { key: "playerIdle", frameIndex: 0, frameCount: 1, drawH: 132, usesSheet: false };
+}
+
+function getDoorRenderFrame(forWebGL) {
+  const readyFn = (k) => isReady(k) && (!forWebGL || glRenderer.hasSprite(k));
+  if (readyFn("doorOpenSheet")) {
+    const idx = door.open ? Math.min(5, Math.floor(door.animProgress * 5.999)) : 0;
+    return { key: "doorOpenSheet", frameIndex: idx, frameCount: 6 };
+  }
+  return { key: door.open ? "doorOpen" : "doorClosed", frameIndex: 0, frameCount: 1 };
+}
+
 function renderWebGLWorld(sx, sy) {
   syncWebGLSprites();
   if (!glRenderer.available) return false;
@@ -1804,11 +2060,22 @@ function renderWebGLWorld(sx, sy) {
   const lights = buildSceneLights(sx, sy);
   glRenderer.beginFrame(lights);
 
-  // 1) Фоновая бруталистская стена (чуть темнее ambient ради глубины сцены)
+  // 0) Дальний индустриальный параллакс-фон (0.3x) за прозрачными окнами стен
+  // В режиме [N] NORMAL BUFFER пропускаем дальний фон, чтобы карты нормалей оставались идеально чистыми
+  if (renderMode !== 1) {
+    renderFarParallaxBackdrop(sx, sy);
+    glRenderer.drawBackdropCanvas(farBgCanvas);
+  }
+
+  // 1) Фоновая бруталистская стена с детерминированным чередованием вариаций (wall / var1 / var2)
   const wallTileW = 512;
-  const parallaxOffset = -(cameraX * 0.65) % wallTileW;
-  for (let x = parallaxOffset - wallTileW; x < canvas.width + wallTileW; x += wallTileW) {
-    glRenderer.drawSprite("wall", {
+  const wallScroll = cameraX * 0.65;
+  const firstWallIdx = Math.floor(wallScroll / wallTileW) - 1;
+  const lastWallIdx = Math.ceil((wallScroll + canvas.width) / wallTileW) + 1;
+  for (let idx = firstWallIdx; idx <= lastWallIdx; idx++) {
+    const x = idx * wallTileW - wallScroll;
+    const wallKey = getWallTileKey(idx);
+    glRenderer.drawSprite(wallKey, {
       x: x + sx,
       y: GROUND_Y - 512 + sy,
       w: wallTileW,
@@ -1817,16 +2084,18 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.18, 0.22, 0.26],
       specStrength: 0.30,
       shininess: 22,
-      emissiveKeep: 0.0,
+      emissiveBoost: wallKey === "wallVar1" ? 1.15 : 0.0,
     });
   }
 
-  // 2) Бетонный пол
+  // 2) Бетонный пол с детерминированным чередованием вариаций (floor / floorVar1)
   const floorTileW = 256;
-  const floorStartX = Math.floor(cameraX / floorTileW) * floorTileW;
-  const floorEndX = cameraX + canvas.width + floorTileW;
-  for (let x = floorStartX; x < floorEndX; x += floorTileW) {
-    glRenderer.drawSprite("floor", {
+  const firstFloorIdx = Math.floor(cameraX / floorTileW);
+  const lastFloorIdx = Math.ceil((cameraX + canvas.width) / floorTileW);
+  for (let idx = firstFloorIdx; idx <= lastFloorIdx; idx++) {
+    const x = idx * floorTileW;
+    const floorKey = getFloorTileKey(idx);
+    glRenderer.drawSprite(floorKey, {
       x: x - cameraX + sx,
       y: GROUND_Y - 8 + sy,
       w: floorTileW,
@@ -1835,14 +2104,16 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.25, 0.29, 0.34],
       specStrength: 0.36,
       shininess: 26,
-      emissiveKeep: 0.0,
+      emissiveBoost: 0.0,
     });
   }
 
   // 3) Потолочные лампы
-  for (const lx of lamps) {
+  for (let idx = 0; idx < lamps.length; idx++) {
+    const lx = lamps[idx];
     const scrX = lx - cameraX + sx;
     if (scrX < -160 || scrX > canvas.width + 160) continue;
+    const isDimFault = idx === FAULTY_LAMP_INDEX && faultyLampState.brightness < 0.5;
     glRenderer.drawSprite("lamp", {
       x: scrX - 76,
       y: 18 + sy,
@@ -1852,25 +2123,28 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.28, 0.32, 0.37],
       specStrength: 0.55,
       shininess: 36,
-      emissiveKeep: escapeMode ? 0.25 : 1.0,
+      emissiveBoost: escapeMode ? 0.30 : (isDimFault ? 0.25 : 1.35),
     });
   }
 
-  // 4) Эвакуационный шлюз
-  const doorKey = door.open ? "doorOpen" : "doorClosed";
-  if (isReady(doorKey)) {
-    const img = sprites[doorKey];
-    const w = door.h * (img.naturalWidth / img.naturalHeight);
-    glRenderer.drawSprite(doorKey, {
+  // 4) Эвакуационный шлюз (6-кадровый лист ENV_BlastDoor_open_sheet с откатом на статику)
+  const doorAnim = getDoorRenderFrame(true);
+  if (isReady(doorAnim.key)) {
+    const img = sprites[doorAnim.key];
+    const frameW = img.naturalWidth / doorAnim.frameCount;
+    const w = door.h * (frameW / img.naturalHeight);
+    glRenderer.drawSprite(doorAnim.key, {
       x: door.x - w / 2 - cameraX + sx,
       y: GROUND_Y - door.h + 12 + sy,
       w,
       h: door.h,
+      frameIndex: doorAnim.frameIndex,
+      frameCount: doorAnim.frameCount,
       layerZ: 2,
       ambient: [0.28, 0.32, 0.38],
       specStrength: 0.58,
       shininess: 36,
-      emissiveKeep: 1.0,
+      emissiveBoost: 1.25,
     });
   }
 
@@ -1889,32 +2163,34 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.30, 0.34, 0.40],
       specStrength: 0.62,
       shininess: 34,
-      emissiveKeep: 1.0,
+      emissiveBoost: 1.30,
     });
   }
 
-  // 6) Игрок (Service Unit SV-09) с учётом flipX и наклона tilt
-  const bob = Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
-  const tilt = (player.vx / 275) * 0.08;
-  const pKey = player.hiding ? "playerHide" : "playerIdle";
-  const pDrawH = player.hiding ? 91 : 132;
-  if (isReady(pKey)) {
-    const img = sprites[pKey];
-    const pDrawW = pDrawH * (img.naturalWidth / img.naturalHeight);
-    glRenderer.drawSprite(pKey, {
+  // 6) Игрок (Service Unit SV-09: move_sheet / hack_sheet / idle / hide с учётом flipX и tilt)
+  const pAnim = getPlayerRenderFrame(true);
+  const bob = !pAnim.usesSheet && Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
+  const tilt = player.isHacking ? 0 : (player.vx / 275) * 0.06;
+  if (isReady(pAnim.key)) {
+    const img = sprites[pAnim.key];
+    const frameW = img.naturalWidth / pAnim.frameCount;
+    const pDrawW = pAnim.drawH * (frameW / img.naturalHeight);
+    glRenderer.drawSprite(pAnim.key, {
       anchorX: player.x - cameraX + sx,
       anchorY: GROUND_Y + bob + sy,
       ox: -pDrawW / 2,
-      oy: -pDrawH + 11,
+      oy: -pAnim.drawH + 11,
       w: pDrawW,
-      h: pDrawH,
+      h: pAnim.drawH,
+      frameIndex: pAnim.frameIndex,
+      frameCount: pAnim.frameCount,
       flipX: player.facing,
       rotation: tilt,
       layerZ: 10,
       ambient: [0.30, 0.35, 0.40],
       specStrength: 0.64,
       shininess: 38,
-      emissiveKeep: player.hiding ? 0.55 : 1.0,
+      emissiveBoost: player.hiding ? 0.62 : 1.32,
     });
   }
 
@@ -1932,7 +2208,7 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.28, 0.33, 0.38],
       specStrength: 0.54,
       shininess: 32,
-      emissiveKeep: 1.0,
+      emissiveBoost: 1.15,
     });
   }
 
@@ -1956,9 +2232,18 @@ function renderWebGLWorld(sx, sy) {
       ambient: [0.30, 0.34, 0.40],
       specStrength: 0.68,
       shininess: 42,
-      emissiveKeep: 1.0,
+      emissiveBoost: 1.35,
     });
   }
+
+  // Проход 2 (FBO Post-Process: Bloom + Film Grain + Chromatic Aberration + ACES)
+  // Отключается автоматически в режимах [N] NORMAL BUFFER и UNLIT
+  let alertIntensity = gameState === "playing" ? player.alert : 0.0;
+  if (escapeMode && gameState === "playing") {
+    const escPulse = 0.30 + 0.25 * (0.5 + 0.5 * Math.sin(time * 6.5));
+    alertIntensity = Math.min(1.0, Math.max(alertIntensity, escPulse));
+  }
+  glRenderer.endFrame(time, alertIntensity);
 
   return true;
 }
@@ -1966,19 +2251,20 @@ function renderWebGLWorld(sx, sy) {
 // --- Отрисовка 2D-слоя (VFX поверх WebGL, либо полный 2D-откат при недоступности WebGL) ---
 function drawBackground(glActive) {
   if (!glActive) {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    bgGrad.addColorStop(0, "#0b0f13");
-    bgGrad.addColorStop(0.75, "#151c22");
-    bgGrad.addColorStop(1, "#090c0f");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 2D-откат: рисуем дальний параллакс-фон (0.3x), затем стены с прозрачными окнами и вариациями
+    renderFarParallaxBackdrop(0, 0);
+    ctx.drawImage(farBgCanvas, 0, 0, canvas.width, canvas.height);
 
     const wallTileW = 512;
-    const parallaxOffset = -(cameraX * 0.65) % wallTileW;
+    const wallScroll = cameraX * 0.65;
+    const firstWallIdx = Math.floor(wallScroll / wallTileW) - 1;
+    const lastWallIdx = Math.ceil((wallScroll + canvas.width) / wallTileW) + 1;
 
-    for (let x = parallaxOffset - wallTileW; x < canvas.width + wallTileW; x += wallTileW) {
-      if (isReady("wall")) {
-        ctx.drawImage(sprites.wall, x, GROUND_Y - 512, wallTileW, 512);
+    for (let idx = firstWallIdx; idx <= lastWallIdx; idx++) {
+      const x = idx * wallTileW - wallScroll;
+      const wallKey = getWallTileKey(idx);
+      if (isReady(wallKey)) {
+        ctx.drawImage(sprites[wallKey], x, GROUND_Y - 512, wallTileW, 512);
       } else {
         ctx.fillStyle = "#141a20";
         ctx.fillRect(x, 40, wallTileW - 6, GROUND_Y - 40);
@@ -1993,13 +2279,13 @@ function drawBackground(glActive) {
     }
   }
 
-  // Мягкая темная атмосферная дымка (в WebGL LIT 2.5D — чуть мягче, чтобы не глушить нормали)
+  // Мягкая темная атмосферная дымка (в WebGL LIT 2.5D — чуть мягче, чтобы не глушить нормали и окна)
   if (!glActive || renderMode !== 1) {
-    const k = glActive && renderMode === 0 ? 0.42 : 1.0;
+    const k = glActive && renderMode === 0 ? 0.36 : 0.85;
     const hazeGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     hazeGrad.addColorStop(0, `rgba(9, 13, 17, ${(0.44 * k).toFixed(3)})`);
-    hazeGrad.addColorStop(0.55, `rgba(9, 13, 17, ${(0.36 * k).toFixed(3)})`);
-    hazeGrad.addColorStop(1, `rgba(9, 13, 17, ${(0.45 * k).toFixed(3)})`);
+    hazeGrad.addColorStop(0.55, `rgba(9, 13, 17, ${(0.34 * k).toFixed(3)})`);
+    hazeGrad.addColorStop(1, `rgba(9, 13, 17, ${(0.44 * k).toFixed(3)})`);
     ctx.fillStyle = hazeGrad;
     ctx.fillRect(0, 0, canvas.width, GROUND_Y);
   }
@@ -2007,12 +2293,16 @@ function drawBackground(glActive) {
 
 function drawFloor(glActive) {
   const tileW = 256;
-  const startX = Math.floor(cameraX / tileW) * tileW;
-  const endX = cameraX + canvas.width + tileW;
+  const firstIdx = Math.floor(cameraX / tileW);
+  const lastIdx = Math.ceil((cameraX + canvas.width) / tileW);
+  const startX = firstIdx * tileW;
+  const endX = (lastIdx + 1) * tileW;
   if (!glActive) {
-    for (let x = startX; x < endX; x += tileW) {
-      if (isReady("floor")) {
-        ctx.drawImage(sprites.floor, x, GROUND_Y - 8, tileW, 108);
+    for (let idx = firstIdx; idx <= lastIdx; idx++) {
+      const x = idx * tileW;
+      const floorKey = getFloorTileKey(idx);
+      if (isReady(floorKey)) {
+        ctx.drawImage(sprites[floorKey], x, GROUND_Y - 8, tileW, 108);
       } else {
         ctx.fillStyle = "#222930";
         ctx.fillRect(x, GROUND_Y, tileW - 2, 100);
@@ -2273,13 +2563,18 @@ function drawStations(glActive) {
 }
 
 function drawDoor(glActive) {
-  const key = door.open ? "doorOpen" : "doorClosed";
-  if (isReady(key)) {
-    const img = sprites[key];
-    const w = door.h * (img.naturalWidth / img.naturalHeight);
+  const doorAnim = getDoorRenderFrame(false);
+  if (isReady(doorAnim.key)) {
+    const img = sprites[doorAnim.key];
+    const frameW = img.naturalWidth / doorAnim.frameCount;
+    const w = door.h * (frameW / img.naturalHeight);
     if (!glActive) {
       drawContactShadow(door.x, GROUND_Y + 2, w * 0.46, 10, 0.55);
-      ctx.drawImage(img, door.x - w / 2, GROUND_Y - door.h + 12, w, door.h);
+      ctx.drawImage(
+        img,
+        doorAnim.frameIndex * frameW, 0, frameW, img.naturalHeight,
+        door.x - w / 2, GROUND_Y - door.h + 12, w, door.h
+      );
     } else {
       drawContactShadow(door.x, GROUND_Y + 4, w * 0.46, 8, 0.42);
     }
@@ -2324,10 +2619,10 @@ function drawCrates(glActive) {
 }
 
 function drawPlayer(glActive) {
-  const bob = Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
-  const tilt = (player.vx / 275) * 0.08;
-  const spriteKey = player.hiding ? "playerHide" : "playerIdle";
-  const drawH = player.hiding ? 91 : 132;
+  const pAnim = getPlayerRenderFrame(false);
+  const bob = !pAnim.usesSheet && Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
+  const tilt = player.isHacking ? 0 : (player.vx / 275) * 0.06;
+  const drawH = pAnim.drawH;
 
   if (!glActive) {
     drawContactShadow(player.x, GROUND_Y + 2, player.hiding ? 54 : 50, 9, 0.65);
@@ -2337,10 +2632,15 @@ function drawPlayer(glActive) {
     ctx.scale(player.facing, 1);
     ctx.rotate(tilt);
 
-    if (isReady(spriteKey)) {
-      const img = sprites[spriteKey];
-      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, -drawW / 2, -drawH + 11, drawW, drawH);
+    if (isReady(pAnim.key)) {
+      const img = sprites[pAnim.key];
+      const frameW = img.naturalWidth / pAnim.frameCount;
+      const drawW = drawH * (frameW / img.naturalHeight);
+      ctx.drawImage(
+        img,
+        pAnim.frameIndex * frameW, 0, frameW, img.naturalHeight,
+        -drawW / 2, -drawH + 11, drawW, drawH
+      );
     } else {
       ctx.fillStyle = "#1a1d20";
       ctx.fillRect(-34, -22, 68, 22);

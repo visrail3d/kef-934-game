@@ -1,4 +1,4 @@
-// KEF-934 // Custom Pure WebGL 2.5D Normal-Mapped Lighting Renderer
+// KEF-934 // Custom Pure WebGL 2.5D Normal-Mapped Lighting & FBO Post-Process Engine (v1.5)
 // Zero external dependencies, static GitHub Pages compatible.
 
 (function (global) {
@@ -6,6 +6,7 @@
 
   const MAX_LIGHTS = 24;
 
+  // --- PASS 1: 2.5D Normal-Mapped Lighting Shader ---
   const VERT_SRC = `
     precision mediump float;
 
@@ -15,6 +16,8 @@
     uniform vec2 u_resolution;
     uniform vec2 u_anchor;
     uniform vec4 u_localRect; // (ox, oy, w, h) relative to anchor
+    uniform vec2 u_uvOffset;
+    uniform vec2 u_uvScale;
     uniform float u_flipX;
     uniform float u_rotation;
 
@@ -31,7 +34,7 @@
       vec2 clip = (screenPos / u_resolution) * 2.0 - 1.0;
       clip.y = -clip.y;
 
-      v_uv = a_uv;
+      v_uv = u_uvOffset + a_uv * u_uvScale;
       v_screenPos = screenPos;
       gl_Position = vec4(clip, 0.0, 1.0);
     }
@@ -51,7 +54,7 @@
     uniform vec3 u_ambient;
     uniform float u_specStrength;
     uniform float u_shininess;
-    uniform float u_emissiveKeep;
+    uniform float u_emissiveBoost;
     uniform float u_alpha;
     uniform int u_debugMode; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
 
@@ -91,7 +94,7 @@
         return;
       }
 
-      // Mode 0: LIT 2.5D (Ambient + Lambert Diffuse + Blinn-Phong Specular)
+      // Mode 0: LIT 2.5D (Ambient + Lambert Diffuse + Blinn-Phong Specular + Emissive Pass)
       vec3 V = vec3(0.0, 0.0, 1.0);
       vec3 totalDiffuse = u_ambient;
       vec3 totalSpec = vec3(0.0);
@@ -134,7 +137,7 @@
         // Soft industrial Lambert with tiny wrap to preserve dark bevel readability
         float ndl = max(dot(N, L), 0.0);
         float wrapDiff = max((dot(N, L) + 0.10) / 1.10, 0.0);
-        float diffTerm = mix(ndl, wrapDiff, 0.30);
+        float diffTerm = mix(ndl, wrapDiff, 0.28);
 
         vec3 lightRGB = colInt.rgb * colInt.a * atten;
         totalDiffuse += lightRGB * diffTerm;
@@ -147,23 +150,122 @@
         }
       }
 
-      // Preserve crisp self-illuminated pixels (cyan optics, green CRT screens, red beacons — excluding matte yellow/off-white)
-      float isCyan  = smoothstep(0.78, 0.94, diff.g) * smoothstep(0.78, 0.94, diff.b);
-      float isGreen = smoothstep(0.76, 0.92, diff.g) * smoothstep(0.75, 0.45, diff.r);
-      float isRed   = smoothstep(0.84, 0.96, diff.r) * smoothstep(0.65, 0.35, diff.g);
-      float emissiveMask = clamp(max(isCyan, max(isGreen, isRed)), 0.0, 1.0) * u_emissiveKeep;
+      // Emissive Pass: automatically preserve bright cyan/green optics, CRT screens, lamps & red beacons
+      // while excluding matte off-white canisters and hazard yellow stripes.
+      float isCyan       = smoothstep(0.74, 0.92, diff.g) * smoothstep(0.74, 0.92, diff.b);
+      float isGreenCRT   = smoothstep(0.42, 0.72, diff.g) * smoothstep(0.14, 0.30, diff.g - max(diff.r, diff.b));
+      float isGreenGlow  = smoothstep(0.80, 0.95, diff.g) * smoothstep(0.10, 0.25, diff.g - diff.r);
+      float isRedBeacon  = smoothstep(0.56, 0.84, diff.r) * smoothstep(0.18, 0.36, diff.r - max(diff.g, diff.b));
+      float isRedCore    = smoothstep(0.84, 0.96, diff.r) * smoothstep(0.10, 0.26, diff.r - diff.b) * smoothstep(0.72, 0.42, diff.g);
+      float emissiveMask = clamp(max(max(isCyan, max(isGreenCRT, isGreenGlow)), max(isRedBeacon, isRedCore)), 0.0, 1.0);
 
-      // Subtle metallic tint on specular
       float luma = dot(diff.rgb, vec3(0.299, 0.587, 0.114));
-      vec3 specColor = totalSpec * mix(vec3(0.75, 0.88, 0.96), diff.rgb + 0.35, 0.45) * (0.45 + 0.55 * smoothstep(0.05, 0.45, luma));
+      vec3 specColor = totalSpec * mix(vec3(0.76, 0.89, 0.97), diff.rgb + 0.35, 0.45) * (0.45 + 0.55 * smoothstep(0.05, 0.45, luma));
 
       vec3 lit = diff.rgb * totalDiffuse + specColor;
-      vec3 finalRGB = mix(lit, max(lit, diff.rgb * 1.15), emissiveMask);
 
-      // Gentle soft shoulder to prevent harsh clipping under overlapping lights
-      finalRGB = finalRGB / (1.0 + finalRGB * 0.14);
+      // Guarantee emissive elements keep >= 92-100%+ of base brightness even in deep ambient shadow
+      float eFactor = clamp(emissiveMask * u_emissiveBoost, 0.0, 1.0);
+      vec3 selfLit = diff.rgb * max(0.95, u_emissiveBoost);
+      vec3 finalRGB = mix(lit, max(lit, selfLit), eFactor);
+
+      // Gentle pre-FBO shoulder so specular + emissive peaks stay clean in 8-bit FBO
+      finalRGB = finalRGB / (1.0 + finalRGB * 0.10);
 
       gl_FragColor = vec4(finalRGB, outAlpha);
+    }
+  `;
+
+  // --- PASS 2: Fullscreen Post-Process Shader (9-tap Bloom + Chromatic Aberration + ACES + Film Grain) ---
+  const POST_VERT_SRC = `
+    precision mediump float;
+
+    attribute vec2 a_pos;
+    attribute vec2 a_uv;
+
+    varying vec2 v_uv;
+
+    void main() {
+      // Fullscreen quad covering clip space [-1, 1]; flip Y so FBO bottom-left (0,0) maps cleanly
+      vec2 clip = a_pos * 2.0 - 1.0;
+      v_uv = vec2(a_uv.x, 1.0 - a_uv.y);
+      gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+    }
+  `;
+
+  const POST_FRAG_SRC = `
+    precision mediump float;
+
+    uniform sampler2D u_sceneTex;
+    uniform vec2 u_resolution;
+    uniform float u_time;
+    uniform float u_alertIntensity; // 0.0 .. 1.0
+
+    varying vec2 v_uv;
+
+    vec3 extractBright(vec3 col) {
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      float mx = max(col.r, max(col.g, col.b));
+      float metric = max(lum, mx * 0.92);
+      float k = smoothstep(0.66, 0.98, metric);
+      return col * k;
+    }
+
+    vec3 acesFilm(vec3 x) {
+      const float a = 2.51;
+      const float b = 0.03;
+      const float c = 2.43;
+      const float d = 0.59;
+      const float e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    float hashGrain(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec2 texel = 1.0 / u_resolution;
+
+      // 1) Dynamic radial chromatic aberration (barely visible ~0.55 px at rest, rises with alert/escape)
+      vec2 fromCenter = v_uv - 0.5;
+      float radial = dot(fromCenter, fromCenter) * 4.0; // 0 at center, ~1 at edges
+      float caPx = 0.55 + u_alertIntensity * 3.4;
+      vec2 caOffset = fromCenter * radial * caPx * texel;
+
+      float rCh = texture2D(u_sceneTex, clamp(v_uv + caOffset, 0.001, 0.999)).r;
+      float gCh = texture2D(u_sceneTex, v_uv).g;
+      float bCh = texture2D(u_sceneTex, clamp(v_uv - caOffset, 0.001, 0.999)).b;
+      vec3 baseCol = vec3(rCh, gCh, bCh);
+
+      // 2) Soft 9-tap Bloom for bright optics, lamps, monitors & sparks
+      vec2 o1 = texel * 2.4;
+      vec2 o2 = texel * 4.2;
+
+      vec3 bloom = extractBright(baseCol) * 0.22;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) * 0.115;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) * 0.115;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb) * 0.115;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb) * 0.115;
+
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.08;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.08;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.08;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.08;
+
+      vec3 col = baseCol + bloom * (0.36 + 0.12 * u_alertIntensity);
+
+      // 3) Subtle ACES-like filmic tonemapping to keep flashes & highlights sculptural without flat white clipping
+      vec3 mapped = acesFilm(col * 1.16);
+      col = mix(col, mapped, 0.62);
+
+      // 4) Fine animated cinema Film Grain (~0.028 intensity)
+      float grain = hashGrain(gl_FragCoord.xy + fract(u_time * 19.7) * 251.3) - 0.5;
+      col += grain * (0.028 + 0.012 * u_alertIntensity);
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `;
 
@@ -221,7 +323,6 @@
     const srcData = octx.getImageData(0, 0, w, h);
     const data = srcData.data;
 
-    // Luminance buffer + subtle 3x3 box pre-blur for smooth bevel-like normals
     const lumaRaw = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) {
       const p = i * 4;
@@ -264,12 +365,9 @@
         const bc = luma[yp * w + x];
         const br = luma[yp * w + xp];
 
-        // Sobel gradients in screen space (+X right, +Y down)
         const gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
         const gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
 
-        // Camera space (+X right, +Y up, +Z toward camera):
-        // Brighter to the left -> normal points left (-gx); brighter above -> normal points up (+gy)
         let nx = -gx * str;
         let ny = gy * str;
         let nz = 1.0;
@@ -297,13 +395,25 @@
       this.available = false;
       this.fallbackReason = "";
       this.program = null;
+      this.postProgram = null;
       this.quadBuffer = null;
       this.uniforms = {};
       this.attribs = {};
+      this.postUniforms = {};
+      this.postAttribs = {};
       this.textures = {}; // key -> { diffuseTex, normalTex, hasCustomNormal, w, h }
+      this.backdropTex = null;
+
+      // Offscreen FBO state for Pass 1 -> Pass 2 post-processing
+      this.fbo = null;
+      this.fboTex = null;
+      this.fboWidth = 0;
+      this.fboHeight = 0;
+      this.fboReady = false;
+      this.usingFBOThisFrame = false;
+
       this.debugMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
 
-      // Pre-allocated light uniform arrays
       this.posRadArr = new Float32Array(MAX_LIGHTS * 4);
       this.colIntArr = new Float32Array(MAX_LIGHTS * 4);
       this.spotArr = new Float32Array(MAX_LIGHTS * 4);
@@ -332,8 +442,10 @@
 
       try {
         const prog = createProgram(gl, VERT_SRC, FRAG_SRC);
+        const postProg = createProgram(gl, POST_VERT_SRC, POST_FRAG_SRC);
         this.gl = gl;
         this.program = prog;
+        this.postProgram = postProg;
 
         // Interleaved unit quad: (x, y, u, v)
         const verts = new Float32Array([
@@ -354,14 +466,26 @@
         };
 
         const uNames = [
-          "u_resolution", "u_anchor", "u_localRect", "u_flipX", "u_rotation",
-          "u_diffuse", "u_normal", "u_layerZ", "u_ambient", "u_specStrength",
-          "u_shininess", "u_emissiveKeep", "u_alpha", "u_debugMode",
-          "u_lightCount", "u_lightPosRad", "u_lightColorInt", "u_lightSpot",
+          "u_resolution", "u_anchor", "u_localRect", "u_uvOffset", "u_uvScale",
+          "u_flipX", "u_rotation", "u_diffuse", "u_normal", "u_layerZ",
+          "u_ambient", "u_specStrength", "u_shininess", "u_emissiveBoost",
+          "u_alpha", "u_debugMode", "u_lightCount", "u_lightPosRad",
+          "u_lightColorInt", "u_lightSpot",
         ];
         for (const name of uNames) {
           this.uniforms[name] = gl.getUniformLocation(prog, name);
         }
+
+        this.postAttribs = {
+          pos: gl.getAttribLocation(postProg, "a_pos"),
+          uv: gl.getAttribLocation(postProg, "a_uv"),
+        };
+        this.postUniforms = {
+          u_sceneTex: gl.getUniformLocation(postProg, "u_sceneTex"),
+          u_resolution: gl.getUniformLocation(postProg, "u_resolution"),
+          u_time: gl.getUniformLocation(postProg, "u_time"),
+          u_alertIntensity: gl.getUniformLocation(postProg, "u_alertIntensity"),
+        };
 
         // Neutral flat fallback normal texture (1x1 #8080FF)
         const flat = gl.createTexture();
@@ -377,9 +501,60 @@
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         this.available = true;
+
+        this._ensureFBO();
       } catch (err) {
         this._fail(err.message || "WebGL shader initialization failed");
       }
+    }
+
+    _ensureFBO() {
+      if (!this.available || !this.gl) return false;
+      const gl = this.gl;
+      const w = this.canvas.width;
+      const h = this.canvas.height;
+      if (w <= 0 || h <= 0) return false;
+
+      if (this.fboReady && this.fbo && this.fboTex && this.fboWidth === w && this.fboHeight === h) {
+        return true;
+      }
+
+      // Clean up previous FBO / texture on resize
+      if (this.fbo) gl.deleteFramebuffer(this.fbo);
+      if (this.fboTex) gl.deleteTexture(this.fboTex);
+      this.fbo = null;
+      this.fboTex = null;
+      this.fboReady = false;
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+
+      if (status !== gl.FRAMEBUFFER_COMPLETE) {
+        gl.deleteFramebuffer(fbo);
+        gl.deleteTexture(tex);
+        console.warn(`[KEF-934 WebGL] FBO incomplete (status ${status}); running single-pass without post-process.`);
+        return false;
+      }
+
+      this.fbo = fbo;
+      this.fboTex = tex;
+      this.fboWidth = w;
+      this.fboHeight = h;
+      this.fboReady = true;
+      return true;
     }
 
     _fail(reason) {
@@ -391,7 +566,6 @@
       console.warn(`[KEF-934 WebGL] Falling back to 2D Canvas renderer: ${reason}`);
     }
 
-    // Upload diffuse + normal pair (or generate Sobel normal map if normalImg is null)
     syncSprite(key, diffuseImg, normalImg, sobelStrength) {
       if (!this.available) return false;
       if (!diffuseImg || !diffuseImg.complete || diffuseImg.naturalWidth <= 0) return false;
@@ -413,7 +587,6 @@
           }
           normTex = createGLTexture(gl, normalImg);
         } else if (!normTex) {
-          // Generate soft procedural Sobel normal map from diffuse luminance
           const sobelCanvas = generateSobelNormalCanvas(diffuseImg, sobelStrength || 2.1);
           normTex = createGLTexture(gl, sobelCanvas);
         }
@@ -427,7 +600,6 @@
         };
         return true;
       } catch (err) {
-        // SecurityError when opening directly via file:// -> clean automatic 2D fallback
         this._fail(`Texture upload blocked (${err.name || err.message})`);
         return false;
       }
@@ -445,9 +617,17 @@
       if (!this.available) return;
       const gl = this.gl;
 
+      // Enable 2-pass FBO post-processing strictly in LIT 2.5D mode (debugMode === 0).
+      // In NORMAL BUFFER (1) and UNLIT (2), render directly to screen with zero post-processing.
+      this.usingFBOThisFrame = (this.debugMode === 0) && this._ensureFBO();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.usingFBOThisFrame ? this.fbo : null);
+
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
       if (this.debugMode === 1) {
-        gl.clearColor(0.502, 0.502, 1.0, 1.0); // Neutral #8080FF backdrop for Normal Buffer inspection
+        gl.clearColor(0.502, 0.502, 1.0, 1.0); // Clean #8080FF Normal Buffer backdrop
       } else {
         gl.clearColor(0.035, 0.047, 0.062, 1.0);
       }
@@ -465,7 +645,6 @@
       gl.uniform1i(this.uniforms.u_normal, 1);
       gl.uniform1i(this.uniforms.u_debugMode, this.debugMode);
 
-      // Pack up to MAX_LIGHTS lights
       const count = Math.min(MAX_LIGHTS, lights ? lights.length : 0);
       this.lightCount = count;
       this.posRadArr.fill(0);
@@ -494,7 +673,7 @@
         } else {
           this.spotArr[b]     = 0;
           this.spotArr[b + 1] = 0;
-          this.spotArr[b + 2] = -2.0; // Flag: omni point light
+          this.spotArr[b + 2] = -2.0;
           this.spotArr[b + 3] = -2.0;
         }
       }
@@ -503,6 +682,47 @@
       gl.uniform4fv(this.uniforms.u_lightPosRad, this.posRadArr);
       gl.uniform4fv(this.uniforms.u_lightColorInt, this.colIntArr);
       gl.uniform4fv(this.uniforms.u_lightSpot, this.spotArr);
+    }
+
+    drawBackdropCanvas(sourceCanvas) {
+      if (!this.available || !sourceCanvas) return false;
+      const gl = this.gl;
+      try {
+        if (!this.backdropTex) {
+          this.backdropTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        } else {
+          gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.flatNormalTex);
+
+        gl.uniform1i(this.uniforms.u_debugMode, 2);
+        gl.uniform2f(this.uniforms.u_anchor, 0, 0);
+        gl.uniform4f(this.uniforms.u_localRect, 0, 0, this.canvas.width, this.canvas.height);
+        gl.uniform2f(this.uniforms.u_uvOffset, 0.0, 0.0);
+        gl.uniform2f(this.uniforms.u_uvScale, 1.0, 1.0);
+        gl.uniform1f(this.uniforms.u_flipX, 1.0);
+        gl.uniform1f(this.uniforms.u_rotation, 0.0);
+        gl.uniform1f(this.uniforms.u_layerZ, -100.0);
+        gl.uniform1f(this.uniforms.u_alpha, 1.0);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.uniform1i(this.uniforms.u_debugMode, this.debugMode);
+        return true;
+      } catch (err) {
+        this._fail(`Backdrop texture upload failed (${err.name || err.message})`);
+        return false;
+      }
     }
 
     drawSprite(key, opts) {
@@ -521,8 +741,29 @@
       const ambient = opts.ambient || [0.28, 0.32, 0.36];
       const specStrength = opts.specStrength !== undefined ? opts.specStrength : 0.42;
       const shininess = opts.shininess !== undefined ? opts.shininess : 28.0;
-      const emissiveKeep = opts.emissiveKeep !== undefined ? opts.emissiveKeep : 1.0;
+      const emissiveBoost = opts.emissiveBoost !== undefined
+        ? opts.emissiveBoost
+        : (opts.emissiveKeep !== undefined ? opts.emissiveKeep : 1.0);
       const alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
+
+      // Optional horizontal sprite-sheet UV sub-rect with half-texel inset to prevent neighbor bleed
+      const frameCount = opts.frameCount && opts.frameCount > 1 ? Math.floor(opts.frameCount) : 1;
+      let uvOffX = 0.0;
+      let uvOffY = 0.0;
+      let uvScaleX = 1.0;
+      let uvScaleY = 1.0;
+      if (opts.uvOffset && opts.uvScale) {
+        uvOffX = opts.uvOffset[0];
+        uvOffY = opts.uvOffset[1];
+        uvScaleX = opts.uvScale[0];
+        uvScaleY = opts.uvScale[1];
+      } else if (frameCount > 1) {
+        const idx = Math.max(0, Math.min(frameCount - 1, Math.floor(opts.frameIndex || 0)));
+        const stepU = 1.0 / frameCount;
+        const padU = entry.w > 0 ? (0.5 / entry.w) : 0.0;
+        uvOffX = idx * stepU + padU;
+        uvScaleX = Math.max(0.0001, stepU - padU * 2.0);
+      }
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, entry.diffuseTex);
@@ -531,17 +772,46 @@
 
       gl.uniform2f(this.uniforms.u_anchor, anchorX, anchorY);
       gl.uniform4f(this.uniforms.u_localRect, ox, oy, opts.w, opts.h);
+      gl.uniform2f(this.uniforms.u_uvOffset, uvOffX, uvOffY);
+      gl.uniform2f(this.uniforms.u_uvScale, uvScaleX, uvScaleY);
       gl.uniform1f(this.uniforms.u_flipX, flipX);
       gl.uniform1f(this.uniforms.u_rotation, rotation);
       gl.uniform1f(this.uniforms.u_layerZ, layerZ);
       gl.uniform3f(this.uniforms.u_ambient, ambient[0], ambient[1], ambient[2]);
       gl.uniform1f(this.uniforms.u_specStrength, specStrength);
       gl.uniform1f(this.uniforms.u_shininess, shininess);
-      gl.uniform1f(this.uniforms.u_emissiveKeep, emissiveKeep);
+      gl.uniform1f(this.uniforms.u_emissiveBoost, emissiveBoost);
       gl.uniform1f(this.uniforms.u_alpha, alpha);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       return true;
+    }
+
+    // PASS 2: Present FBO to screen with 9-tap Bloom + Chromatic Aberration + ACES + Film Grain
+    endFrame(uTime, uAlertIntensity) {
+      if (!this.available || !this.usingFBOThisFrame) return;
+      const gl = this.gl;
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.disable(gl.BLEND);
+
+      gl.useProgram(this.postProgram);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+      gl.enableVertexAttribArray(this.postAttribs.pos);
+      gl.vertexAttribPointer(this.postAttribs.pos, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(this.postAttribs.uv);
+      gl.vertexAttribPointer(this.postAttribs.uv, 2, gl.FLOAT, false, 16, 8);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
+      gl.uniform1i(this.postUniforms.u_sceneTex, 0);
+      gl.uniform2f(this.postUniforms.u_resolution, this.canvas.width, this.canvas.height);
+      gl.uniform1f(this.postUniforms.u_time, uTime || 0.0);
+      gl.uniform1f(this.postUniforms.u_alertIntensity, Math.max(0.0, Math.min(1.0, uAlertIntensity || 0.0)));
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.enable(gl.BLEND);
     }
   }
 
