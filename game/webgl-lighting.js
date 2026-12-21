@@ -5,6 +5,7 @@
   "use strict";
 
   const MAX_LIGHTS = 24;
+  const MAX_CASTERS = 16;
 
   // --- PASS 1: 2.5D Normal-Mapped Lighting Shader ---
   const VERT_SRC = `
@@ -44,6 +45,7 @@
     precision mediump float;
 
     #define MAX_LIGHTS ${MAX_LIGHTS}
+    #define MAX_CASTERS ${MAX_CASTERS}
 
     uniform sampler2D u_diffuse;
     uniform sampler2D u_normal;
@@ -57,11 +59,15 @@
     uniform float u_emissiveBoost;
     uniform float u_alpha;
     uniform int u_debugMode; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
+    uniform int u_isBackgroundWall; // 1 = background wall receiving 2.5D projected shadows, 0 = other sprites
 
     uniform int u_lightCount;
     uniform vec4 u_lightPosRad[MAX_LIGHTS];   // xy: screen pos, z: depth Z, w: radius
     uniform vec4 u_lightColorInt[MAX_LIGHTS]; // rgb: color, a: intensity
     uniform vec4 u_lightSpot[MAX_LIGHTS];     // xy: spot dir (screen space), z: cosOuter, w: cosInner
+
+    uniform int u_casterCount;
+    uniform vec4 u_shadowCasters[MAX_CASTERS]; // xy: top-left screen pos, zw: width, height
 
     varying vec2 v_uv;
     varying vec2 v_screenPos;
@@ -132,6 +138,29 @@
 
         if (atten <= 0.0005) continue;
 
+        // 2.5D projected shadows on background wall (plane Z = u_layerZ behind casters at Z = 0)
+        float shadowFactor = 1.0;
+        if (u_isBackgroundWall == 1 && u_casterCount > 0 && posRad.z > 2.0) {
+          float denomZ = max(1.0, posRad.z - u_layerZ);
+          float tPlane = clamp(posRad.z / denomZ, 0.05, 0.98);
+          vec2 hitXY = mix(posRad.xy, v_screenPos, tPlane);
+          float penumbra = clamp(10.0 + dist * 0.016, 10.0, 22.0);
+          float maxOcc = 0.0;
+
+          for (int cIdx = 0; cIdx < MAX_CASTERS; cIdx++) {
+            if (cIdx >= u_casterCount) break;
+            vec4 cRect = u_shadowCasters[cIdx];
+            vec2 cHalf = cRect.zw * 0.5;
+            vec2 cCenter = cRect.xy + cHalf;
+            vec2 q = abs(hitXY - cCenter) - cHalf;
+            float sDist = max(q.x, q.y);
+            float occ = 1.0 - smoothstep(-penumbra * 0.30, penumbra * 0.85, sDist);
+            maxOcc = max(maxOcc, occ);
+          }
+          // Weaken this light's contribution by ~74% inside shadow (leaving other lights intact)
+          shadowFactor = 1.0 - maxOcc * 0.74;
+        }
+
         vec3 L = normalize(vec3(dx, dy, dz));
 
         // Soft industrial Lambert with tiny wrap to preserve dark bevel readability
@@ -139,7 +168,7 @@
         float wrapDiff = max((dot(N, L) + 0.10) / 1.10, 0.0);
         float diffTerm = mix(ndl, wrapDiff, 0.28);
 
-        vec3 lightRGB = colInt.rgb * colInt.a * atten;
+        vec3 lightRGB = colInt.rgb * colInt.a * atten * shadowFactor;
         totalDiffuse += lightRGB * diffTerm;
 
         // Blinn-Phong specular highlight on bevels & cylindrical pipes
@@ -420,6 +449,8 @@
       this.colIntArr = new Float32Array(MAX_LIGHTS * 4);
       this.spotArr = new Float32Array(MAX_LIGHTS * 4);
       this.lightCount = 0;
+      this.casterArr = new Float32Array(MAX_CASTERS * 4);
+      this.casterCount = 0;
 
       this._init();
     }
@@ -471,8 +502,9 @@
           "u_resolution", "u_anchor", "u_localRect", "u_uvOffset", "u_uvScale",
           "u_flipX", "u_rotation", "u_diffuse", "u_normal", "u_layerZ",
           "u_ambient", "u_specStrength", "u_shininess", "u_emissiveBoost",
-          "u_alpha", "u_debugMode", "u_lightCount", "u_lightPosRad",
-          "u_lightColorInt", "u_lightSpot",
+          "u_alpha", "u_debugMode", "u_isBackgroundWall", "u_lightCount",
+          "u_lightPosRad", "u_lightColorInt", "u_lightSpot",
+          "u_casterCount", "u_shadowCasters",
         ];
         for (const name of uNames) {
           this.uniforms[name] = gl.getUniformLocation(prog, name);
@@ -624,7 +656,7 @@
       }
     }
 
-    beginFrame(lights) {
+    beginFrame(lights, shadowCasters) {
       if (!this.available) return;
       const gl = this.gl;
 
@@ -693,6 +725,21 @@
       gl.uniform4fv(this.uniforms.u_lightPosRad, this.posRadArr);
       gl.uniform4fv(this.uniforms.u_lightColorInt, this.colIntArr);
       gl.uniform4fv(this.uniforms.u_lightSpot, this.spotArr);
+
+      const cCount = Math.min(MAX_CASTERS, shadowCasters ? shadowCasters.length : 0);
+      this.casterCount = cCount;
+      this.casterArr.fill(0);
+      for (let i = 0; i < cCount; i++) {
+        const c = shadowCasters[i];
+        const b = i * 4;
+        this.casterArr[b]     = c.x;
+        this.casterArr[b + 1] = c.y;
+        this.casterArr[b + 2] = c.w;
+        this.casterArr[b + 3] = c.h;
+      }
+      gl.uniform1i(this.uniforms.u_casterCount, cCount);
+      gl.uniform4fv(this.uniforms.u_shadowCasters, this.casterArr);
+      gl.uniform1i(this.uniforms.u_isBackgroundWall, 0);
     }
 
     drawBackdropCanvas(sourceCanvas) {
@@ -718,6 +765,7 @@
         gl.bindTexture(gl.TEXTURE_2D, this.flatNormalTex);
 
         gl.uniform1i(this.uniforms.u_debugMode, 2);
+        gl.uniform1i(this.uniforms.u_isBackgroundWall, 0);
         gl.uniform2f(this.uniforms.u_anchor, 0, 0);
         gl.uniform4f(this.uniforms.u_localRect, 0, 0, this.canvas.width, this.canvas.height);
         gl.uniform2f(this.uniforms.u_uvOffset, 0.0, 0.0);
@@ -798,6 +846,7 @@
       gl.uniform1f(this.uniforms.u_shininess, shininess);
       gl.uniform1f(this.uniforms.u_emissiveBoost, emissiveBoost);
       gl.uniform1f(this.uniforms.u_alpha, alpha);
+      gl.uniform1i(this.uniforms.u_isBackgroundWall, opts.isBackgroundWall ? 1 : 0);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       return true;

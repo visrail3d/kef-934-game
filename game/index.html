@@ -17,6 +17,7 @@
       <div class="hud-left">
         <span class="tag">UNIT // SV-09</span>
         <span id="sector-text" class="sector-badge">SECTOR 09 [1/3]</span>
+        <span id="data-text" class="data-badge">DATA [0/1]</span>
         <span id="status-text" class="status">СТАТУС: ОЖИДАНИЕ</span>
       </div>
       <div class="hud-center" id="objective-text">
@@ -39,6 +40,12 @@
       <canvas id="glCanvas" width="1280" height="640"></canvas>
       <canvas id="gameCanvas" width="1280" height="640"></canvas>
 
+      <!-- Неблокирующая строка терминальных логов KEF-934 -->
+      <div class="terminal-log" id="terminal-log" aria-live="polite">
+        <span class="terminal-log-tag" id="terminal-log-tag">LOG // KEF-934</span>
+        <span class="terminal-log-text" id="terminal-log-text"></span>
+      </div>
+
       <!-- Стартовый терминал KEF-934 -->
       <div class="terminal-overlay" id="title-overlay">
         <div class="terminal-card">
@@ -49,20 +56,30 @@
             После разблокировки прорвись к эвакуационному шлюзу до его герметизации.
           </p>
           <div class="sector-selector" id="sector-selector" role="group" aria-label="Выбор сектора">
-            <button class="sector-pick-btn active" data-level="0" data-theme="cyan" type="button">[ SECTOR 09 ]</button>
-            <button class="sector-pick-btn" data-level="1" data-theme="amber" type="button">[ SECTOR 10 ]</button>
-            <button class="sector-pick-btn" data-level="2" data-theme="violet" type="button">[ SECTOR 11 ]</button>
+            <button class="sector-pick-btn active" data-level="0" data-theme="cyan" type="button">
+              <span class="sector-pick-name">[ SECTOR 09 ]</span>
+              <span class="sector-pick-rec" id="sector-rec-0">НЕТ ДАННЫХ</span>
+            </button>
+            <button class="sector-pick-btn" data-level="1" data-theme="amber" type="button">
+              <span class="sector-pick-name">[ SECTOR 10 ]</span>
+              <span class="sector-pick-rec" id="sector-rec-1">НЕТ ДАННЫХ</span>
+            </button>
+            <button class="sector-pick-btn" data-level="2" data-theme="violet" type="button">
+              <span class="sector-pick-name">[ SECTOR 11 ]</span>
+              <span class="sector-pick-rec" id="sector-rec-2">НЕТ ДАННЫХ</span>
+            </button>
           </div>
           <div class="terminal-keys">
             <span><b>A / D</b> — движение</span>
             <span><b>SHIFT</b> — ускорение (шум)</span>
-            <span><b>S</b> — укрытие</span>
+            <span><b>S / W</b> — укрытие и люки</span>
             <span><b>Q</b> — радио-приманка</span>
-            <span><b>E</b> — взлом + <b>SPACE</b> импульс</span>
+            <span><b>E</b> — взлом / щитки + <b>SPACE</b> импульс</span>
             <span><b>N</b> — свет / нормали</span>
           </div>
           <button id="start-btn" class="terminal-btn" type="button">[ ЗАПУСК СИСТЕМЫ ]</button>
         </div>
+        <button id="reset-records-btn" class="reset-records-btn" type="button">[ СБРОС ПРОГРЕССА ]</button>
       </div>
 
       <!-- Оверлей паузы -->
@@ -73,9 +90,10 @@
           <div class="terminal-keys pause-keys">
             <span><b>A / D</b> — движение</span>
             <span><b>SHIFT</b> — ускорение (шум)</span>
-            <span><b>S</b> — укрытие</span>
+            <span><b>S</b> — укрытие / спуск в люк</span>
+            <span><b>W</b> — выход из люка</span>
             <span><b>Q</b> — радио-приманка</span>
-            <span><b>E</b> — взлом / снятие барьеров</span>
+            <span><b>E</b> — взлом / щитки / барьеры</span>
             <span><b>SPACE</b> — импульс калибровки</span>
             <span><b>N</b> — свет / нормали</span>
             <span><b>M</b> — звук</span>
@@ -92,6 +110,7 @@
       <div class="terminal-overlay hidden" id="result-overlay">
         <div class="terminal-card result-card">
           <div class="terminal-meta" id="result-meta">MISSION LOG // SECTOR 09</div>
+          <div class="new-record-badge hidden" id="new-record-badge">★ НОВЫЙ РЕКОРД</div>
           <h2 class="terminal-title" id="result-title">СЕКТОР 09 ПРОЙДЕН</h2>
           <p class="terminal-brief" id="result-subtitle">Станции KEF-934 выведены в штатный режим.</p>
           <div class="result-stats" id="result-stats">
@@ -102,6 +121,10 @@
             <div class="stat-box">
               <span class="stat-label">ТРЕВОГИ</span>
               <span class="stat-val" id="stat-alerts">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">DATA CORES</span>
+              <span class="stat-val data-val" id="stat-data">0 / 1</span>
             </div>
             <div class="stat-box rank-box">
               <span class="stat-label">РАНГ</span>
@@ -121,6 +144,7 @@
         <button class="touch-btn boost-btn" id="touch-boost" type="button" aria-label="Ускорение">BOOST</button>
       </div>
       <div class="touch-group touch-right">
+        <button class="touch-btn hatch-btn" id="touch-hatch" type="button" aria-label="Люк">ЛЮК</button>
         <button class="touch-btn ping-btn" id="touch-ping" type="button" aria-label="Радио-импульс">PING</button>
         <button class="touch-btn action-btn impulse-btn" id="touch-impulse" type="button">IMPULSE</button>
         <button class="touch-btn action-btn" id="touch-hide" type="button">HIDE</button>
