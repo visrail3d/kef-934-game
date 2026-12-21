@@ -2,15 +2,19 @@
 
 html, body {
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   background: #07090b;
   color: #c8d3dc;
   font-family: Consolas, "Courier New", monospace;
   overflow: hidden;
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -18,24 +22,46 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
 }
 
 .portrait-hint {
   display: none;
+  position: relative;
   width: min(100%, 1120px);
   max-width: 100%;
-  margin-bottom: 6px;
-  padding: 6px 12px;
-  background: rgba(18, 28, 36, 0.92);
+  height: 24px;
+  line-height: 24px;
+  margin-bottom: 4px;
+  padding: 0 26px 0 10px;
+  background: rgba(16, 26, 34, 0.94);
   border: 1px solid #2b4252;
   color: #8fd9e6;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  letter-spacing: 0.05em;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-@media (orientation: portrait) and (max-width: 900px) {
+.portrait-hint-close {
+  position: absolute;
+  right: 7px;
+  top: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  color: #5ceaea;
+}
+
+.portrait-hint.dismissed {
+  display: none !important;
+}
+
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 768px) {
   .portrait-hint {
     display: block;
   }
@@ -43,7 +69,7 @@ body {
 
 .frame {
   position: relative;
-  width: min(100%, 1120px, calc((100dvh - 76px) * 2));
+  width: min(100%, 1120px, calc((100vh - 64px) * 2), calc((100dvh - 64px) * 2));
   max-width: 100%;
   box-sizing: border-box;
   border: 1px solid #26323c;
@@ -52,6 +78,7 @@ body {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 @media (orientation: portrait) {
@@ -339,15 +366,16 @@ body {
   pointer-events: none;
 }
 
-/* --- Терминальные оверлеи старта и итогов --- */
+/* --- Терминальные оверлеи старта, паузы, перехода и итогов --- */
 .terminal-overlay {
   position: absolute;
   inset: 0;
   z-index: 10;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
   background: radial-gradient(circle at center, rgba(8, 13, 18, 0.56) 0%, rgba(5, 8, 11, 0.84) 100%);
   backdrop-filter: blur(2px);
 }
@@ -357,12 +385,31 @@ body {
 }
 
 .terminal-card {
-  width: min(640px, 92%);
-  padding: 24px 28px;
-  background: rgba(11, 16, 21, 0.90);
+  width: min(650px, 94%);
+  max-height: 92%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #355061 rgba(10, 16, 22, 0.4);
+  padding: 20px 24px 16px;
+  background: rgba(11, 16, 21, 0.92);
   border: 1px solid #355061;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(92, 234, 234, 0.06);
   text-align: center;
+}
+
+.terminal-card::-webkit-scrollbar {
+  width: 5px;
+}
+
+.terminal-card::-webkit-scrollbar-track {
+  background: rgba(10, 16, 22, 0.35);
+}
+
+.terminal-card::-webkit-scrollbar-thumb {
+  background: #355061;
+  border-radius: 3px;
 }
 
 .terminal-meta {
@@ -441,11 +488,15 @@ body {
   color: #9ec5d4;
 }
 
+.reset-records-row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
 .reset-records-btn {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  padding: 4px 9px;
+  position: static;
+  padding: 4px 10px;
   background: rgba(12, 17, 22, 0.78);
   color: #6a7f8e;
   border: 1px solid #253440;
@@ -453,7 +504,7 @@ body {
   font-size: 10px;
   letter-spacing: 0.09em;
   cursor: pointer;
-  touch-action: none;
+  touch-action: manipulation;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -782,6 +833,23 @@ body.touch-active .key-hint {
   border-color: #4ade4a;
 }
 
+.touch-btn.hack-btn.skill-ready {
+  opacity: 0.98;
+  background: rgba(24, 72, 62, 0.88);
+  border-color: #5ceaea;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(92, 234, 234, 0.72);
+  animation: impulse-glow 0.45s ease-in-out infinite alternate;
+}
+
+.touch-btn.hide-btn.tunnel-exit {
+  opacity: 0.96;
+  background: rgba(18, 46, 56, 0.88);
+  border-color: #5ceaea;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(92, 234, 234, 0.45);
+}
+
 .touch-btn.boost-btn {
   border-color: rgba(240, 178, 68, 0.58);
   color: #f6ca78;
@@ -798,44 +866,13 @@ body.touch-active .key-hint {
 .touch-btn.ping-btn {
   border-color: rgba(92, 234, 234, 0.62);
   color: #7ef4f4;
+  min-width: 56px;
 }
 
 .touch-btn.ping-btn.cooldown {
-  opacity: 0.36;
+  opacity: 0.42;
   border-color: rgba(125, 142, 156, 0.35);
   color: #8898a6;
-}
-
-.touch-btn.hatch-btn {
-  display: none;
-  border-color: rgba(92, 234, 234, 0.68);
-  color: #9bf7f7;
-  background: rgba(18, 44, 52, 0.88);
-}
-
-.touch-btn.hatch-btn.ready {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.96;
-  box-shadow: 0 0 14px rgba(92, 234, 234, 0.45);
-}
-
-.touch-btn.impulse-btn {
-  opacity: 0.22;
-  pointer-events: none;
-  border-color: rgba(125, 142, 156, 0.35);
-  color: #8898a6;
-}
-
-.touch-btn.impulse-btn.ready {
-  opacity: 0.96;
-  pointer-events: auto;
-  background: rgba(24, 68, 62, 0.85);
-  border-color: #5ceaea;
-  color: #ffffff;
-  box-shadow: 0 0 18px rgba(92, 234, 234, 0.65);
-  animation: impulse-glow 0.45s ease-in-out infinite alternate;
 }
 
 @keyframes impulse-glow {
@@ -843,148 +880,228 @@ body.touch-active .key-hint {
   to { box-shadow: 0 0 22px rgba(92, 234, 234, 0.95); }
 }
 
+@media (pointer: coarse) {
+  #ping-btn {
+    display: none;
+  }
+}
+
+body.touch-active #ping-btn {
+  display: none;
+}
+
 /* В вертикальном режиме (portrait) выносим панель кнопок ПОД канвас в свободное тёмное пространство */
 @media (orientation: portrait) {
-  .terminal-overlay {
-    flex-direction: column;
-    justify-content: flex-start;
+  .touch-controls {
+    position: static;
+    width: 100%;
+    padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: #0a0f14;
+    border-top: 1px solid #26323c;
+    pointer-events: auto;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .touch-group {
     gap: 6px;
-    padding: 8px;
-    overflow-y: auto;
-    touch-action: pan-y;
+  }
+
+  .touch-btn {
+    opacity: 0.94;
+    min-width: 46px;
+    height: 48px;
+    padding: 0 9px;
+    font-size: 11px;
+    background: rgba(16, 26, 34, 0.94);
+  }
+
+  .touch-btn.dir-btn {
+    width: 52px;
+    font-size: 20px;
+  }
+}
+
+/* Компактная адаптация модальных окон и HUD на узких и низких экранах (телефоны portrait & landscape) */
+@media (max-width: 768px), (max-height: 520px) {
+  .key-hint {
+    display: none;
+  }
+
+  #title-overlay .terminal-keys {
+    display: none;
+  }
+
+  .terminal-overlay {
+    padding: 6px;
   }
 
   .terminal-card {
-    width: min(560px, 96%);
-    padding: 10px 12px;
-    margin-top: auto;
-  }
-
-  .terminal-overlay:not(#title-overlay) .terminal-card {
-    margin-bottom: auto;
+    width: min(600px, 96%);
+    max-height: 92%;
+    padding: 10px 12px 9px;
   }
 
   .terminal-meta {
-    font-size: 9.5px;
-    margin-bottom: 4px;
+    font-size: 9px;
+    margin-bottom: 3px;
   }
 
   .terminal-title {
-    font-size: clamp(16px, 4.2vw, 24px);
-    margin-bottom: 6px;
+    font-size: clamp(14px, 3.4vw, 22px);
+    margin-bottom: 5px;
   }
 
   .terminal-brief {
-    font-size: 10.5px;
-    line-height: 1.35;
-    margin-bottom: 8px;
+    font-size: 10px;
+    line-height: 1.32;
+    margin-bottom: 7px;
   }
 
   .sector-selector {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 8px;
   }
 
   .sector-pick-btn {
-    min-width: 102px;
-    padding: 5px 7px;
-    font-size: 10px;
+    min-width: 0;
+    padding: 5px 4px;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
   }
 
   .sector-pick-rec {
-    font-size: 8.5px;
+    font-size: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 
   .terminal-btn {
     padding: 7px 16px;
-    font-size: 11.5px;
-  }
-
-  /* В portrait выносим [ СБРОС ПРОГРЕССА ] в нормальный поток под [ ЗАПУСК СИСТЕМЫ ], чтобы не наезжал на селектор секторов */
-  .reset-records-btn {
-    position: static;
-    align-self: center;
-    margin: 2px 0 auto;
-    padding: 4px 10px;
-    font-size: 9.5px;
-    flex-shrink: 0;
-  }
-
-  .touch-controls {
-    position: static;
-    width: 100%;
-    padding: 12px 10px;
-    background: #0a0f14;
-    border-top: 1px solid #26323c;
-    pointer-events: auto;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .touch-btn {
-    opacity: 0.92;
-    min-width: 48px;
-    height: 48px;
-    padding: 0 10px;
     font-size: 11px;
-    background: rgba(16, 26, 34, 0.92);
   }
 
-  .touch-btn.dir-btn {
-    width: 56px;
-    font-size: 20px;
+  .reset-records-row {
+    margin-top: 6px;
   }
 
-  /* В portrait убираем дублирующую кнопку IMPULSE, оставляя компактный PING */
-  .touch-btn.impulse-btn,
-  .touch-btn.impulse-btn.ready {
-    display: none;
+  .reset-records-btn {
+    padding: 3px 9px;
+    font-size: 9px;
   }
-}
 
-@media (max-width: 760px) {
-  .hud {
+  .result-stats {
+    gap: 6px;
+    margin: 8px 0 10px;
+  }
+
+  .stat-box {
+    min-width: 78px;
     padding: 6px 8px;
-    font-size: 10px;
-    gap: 6px 8px;
   }
-  .hp-hud {
-    padding: 2px 5px;
+
+  .stat-val {
+    font-size: 14px;
+  }
+
+  .stat-rank {
+    font-size: 18px;
+  }
+
+  .hud {
+    padding: 4px 8px;
+    font-size: 10px;
+    gap: 4px 8px;
+  }
+
+  .hud-left, .hud-right {
     gap: 5px;
   }
+
+  .hp-hud {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
   .hp-label {
     font-size: 9.5px;
-    min-width: 44px;
+    min-width: 42px;
   }
+
   .hp-track {
-    width: 58px;
+    width: 54px;
     height: 8px;
   }
+
   .hud-btn {
     padding: 3px 6px;
-    font-size: 10px;
-  }
-  .terminal-card {
-    padding: 12px 14px;
-  }
-  .terminal-keys {
-    display: none;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
-  .touch-controls {
-    padding: 6px 10px;
+/* Ультра-компактный однострочный HUD и кнопки в мобильном landscape (max-height <= 520px) */
+@media (orientation: landscape) and (max-height: 520px) {
+  body {
+    padding: 2px max(4px, env(safe-area-inset-right)) 2px max(4px, env(safe-area-inset-left));
   }
+
+  .frame {
+    width: min(100%, calc((100vh - 36px) * 2), calc((100dvh - 36px) * 2));
+  }
+
+  .hud {
+    flex-wrap: nowrap;
+    padding: 3px 6px;
+    gap: 6px;
+    font-size: 9.5px;
+  }
+
+  .hud-left, .hud-right {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .hud-left .tag,
+  .hud-left .status {
+    display: none;
+  }
+
+  .hud-center {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+
+  .sector-badge,
+  .data-badge {
+    padding: 1px 5px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .touch-controls {
+    padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
   .touch-btn {
-    min-width: 42px;
+    min-width: 44px;
     height: 40px;
     padding: 0 9px;
     font-size: 11px;
   }
+
   .touch-btn.dir-btn {
-    width: 44px;
+    width: 46px;
     font-size: 16px;
   }
 }

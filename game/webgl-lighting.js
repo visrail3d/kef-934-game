@@ -658,6 +658,14 @@
       }
     }
 
+    handleResize() {
+      if (!this.available || !this.gl || !this.canvas) return;
+      const gl = this.gl;
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      this.fboReady = false;
+      this._ensureFBO();
+    }
+
     beginFrame(lights, shadowCasters) {
       if (!this.available) return;
       const gl = this.gl;

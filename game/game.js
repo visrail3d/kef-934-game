@@ -44,11 +44,10 @@ const retryBtn = document.getElementById("retry-btn");
 const touchLeftBtn = document.getElementById("touch-left");
 const touchRightBtn = document.getElementById("touch-right");
 const touchBoostBtn = document.getElementById("touch-boost");
-const touchHatchBtn = document.getElementById("touch-hatch");
 const touchPingBtn = document.getElementById("touch-ping");
 const touchHideBtn = document.getElementById("touch-hide");
 const touchHackBtn = document.getElementById("touch-hack");
-const touchImpulseBtn = document.getElementById("touch-impulse");
+const portraitHintEl = document.getElementById("portrait-hint");
 
 const PPM = 128; // 128 pixels = 1 meter (единый масштаб с Blender SKILL.md)
 let worldWidth = 2800;
@@ -525,16 +524,22 @@ const glRenderer = typeof WebGLLightingRenderer === "function"
 const RENDER_MODE_LABELS = ["LIT 2.5D", "NORMAL MAP", "UNLIT"];
 let renderMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
 
+function isCompactMobileHUD() {
+  return window.innerWidth <= 768 || window.innerHeight <= 520;
+}
+
 function updateRenderModeUI() {
   if (!renderModeBtn) return;
+  const compact = isCompactMobileHUD();
   if (!glRenderer.available) {
-    renderModeBtn.textContent = "[N] 2D FALLBACK";
+    renderModeBtn.textContent = compact ? "[2D]" : "[N] 2D FALLBACK";
     renderModeBtn.classList.remove("debug-normal", "debug-unlit");
     renderModeBtn.classList.add("muted");
     return;
   }
   renderModeBtn.classList.remove("muted", "debug-normal", "debug-unlit");
-  renderModeBtn.textContent = `[N] РЕЖИМ: ${RENDER_MODE_LABELS[renderMode]}`;
+  const shortLabels = ["[N] LIT", "[N] NRM", "[N] RAW"];
+  renderModeBtn.textContent = compact ? shortLabels[renderMode] : `[N] РЕЖИМ: ${RENDER_MODE_LABELS[renderMode]}`;
   if (renderMode === 1) renderModeBtn.classList.add("debug-normal");
   if (renderMode === 2) renderModeBtn.classList.add("debug-unlit");
 }
@@ -577,7 +582,10 @@ const AudioEngine = (() => {
 
   function updateMuteUI() {
     if (!muteBtn) return;
-    muteBtn.textContent = muted ? "[M] ЗВУК: ВЫКЛ" : "[M] ЗВУК: ВКЛ";
+    const compact = isCompactMobileHUD();
+    muteBtn.textContent = compact
+      ? (muted ? "🔇" : "🔊")
+      : (muted ? "[M] ЗВУК: ВЫКЛ" : "[M] ЗВУК: ВКЛ");
     muteBtn.classList.toggle("muted", muted);
   }
 
@@ -1665,6 +1673,7 @@ const AudioEngine = (() => {
   return {
     unlock,
     toggleMute,
+    updateMuteUI,
     pauseAudio,
     resumeAudio,
     updateMusic,
@@ -1747,10 +1756,18 @@ if (pingBtn) {
   });
 }
 
-// --- Сенсорное управление и клавиатура ---
+// --- Сенсорное управление (Pointer Events + мультитач) и клавиатура ---
 const keys = {};
 const touchInput = { left: false, right: false, hide: false, hack: false, boost: false };
+const touchPointerSets = { left: new Set(), right: new Set(), hide: new Set(), hack: new Set(), boost: new Set() };
 let isTouchDevice = false;
+
+window.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && !isTouchDevice) {
+    isTouchDevice = true;
+    document.body.classList.add("touch-active");
+  }
+}, { passive: true });
 
 window.addEventListener("touchstart", () => {
   if (!isTouchDevice) {
@@ -1759,80 +1776,112 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true, once: true });
 
-function bindTouchHold(btn, prop) {
-  if (!btn) return;
-  const setDown = (e) => {
+if (portraitHintEl) {
+  const dismissHint = (e) => {
     e.preventDefault();
+    portraitHintEl.classList.add("dismissed");
+  };
+  portraitHintEl.addEventListener("click", dismissHint);
+  portraitHintEl.addEventListener("pointerdown", dismissHint);
+}
+
+// Предотвращаем случайный зум по двойному тапу и контекстное меню на игровой области
+const frameEl = document.querySelector(".frame");
+if (frameEl) {
+  frameEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  frameEl.addEventListener("dblclick", (e) => e.preventDefault());
+}
+
+function bindTouchHold(btn, prop, onDownExtra) {
+  if (!btn) return;
+  const activeIds = touchPointerSets[prop];
+  const syncState = () => {
+    const pressed = activeIds.size > 0;
+    touchInput[prop] = pressed;
+    btn.classList.toggle("active", pressed);
+  };
+  const onDown = (e) => {
+    e.preventDefault();
+    if (e.pointerType === "touch" && !isTouchDevice) {
+      isTouchDevice = true;
+      document.body.classList.add("touch-active");
+    }
     AudioEngine.unlock();
+    activeIds.add(e.pointerId);
     try { btn.setPointerCapture(e.pointerId); } catch (_) {}
-    touchInput[prop] = true;
-    btn.classList.add("active");
+    syncState();
+    if (onDownExtra) onDownExtra(e);
   };
-  const setUp = (e) => {
-    if (e) e.preventDefault();
-    touchInput[prop] = false;
-    btn.classList.remove("active");
+  const onRelease = (e) => {
+    if (e) {
+      e.preventDefault();
+      activeIds.delete(e.pointerId);
+    } else {
+      activeIds.clear();
+    }
+    syncState();
   };
-  btn.addEventListener("pointerdown", setDown);
-  btn.addEventListener("pointerup", setUp);
-  btn.addEventListener("pointercancel", setUp);
-  btn.addEventListener("lostpointercapture", setUp);
+  const onLeave = (e) => {
+    // При активном setPointerCapture уход пальца не срывает удержание; без capture — корректно отпускаем
+    try {
+      if (btn.hasPointerCapture && btn.hasPointerCapture(e.pointerId)) return;
+    } catch (_) {}
+    activeIds.delete(e.pointerId);
+    syncState();
+  };
+  btn.addEventListener("pointerdown", onDown);
+  btn.addEventListener("pointerup", onRelease);
+  btn.addEventListener("pointercancel", onRelease);
+  btn.addEventListener("pointerleave", onLeave);
+  btn.addEventListener("lostpointercapture", onRelease);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
+// Левая зона (движение + ускорение Shift)
 bindTouchHold(touchLeftBtn, "left");
 bindTouchHold(touchRightBtn, "right");
-bindTouchHold(touchHideBtn, "hide");
-bindTouchHold(touchHackBtn, "hack");
+bindTouchHold(touchBoostBtn, "boost");
 
-if (touchHideBtn) {
-  touchHideBtn.addEventListener("pointerdown", () => {
-    if (gameState === "playing" && !isPaused && !player.inTunnel && !escapeMode) {
-      tryEnterTunnelHatch();
-    }
-  });
-}
+// Правая зона (действия: PING, HIDE/EXIT, HACK + Skill-Check)
+bindTouchHold(touchHideBtn, "hide", () => {
+  if (gameState !== "playing" || isPaused) return;
+  if (player && player.inTunnel) {
+    tryExitTunnelHatch();
+  } else if (!escapeMode) {
+    tryEnterTunnelHatch();
+  }
+});
 
-if (touchBoostBtn) {
-  touchBoostBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    AudioEngine.unlock();
-    touchInput.boost = !touchInput.boost;
-    touchBoostBtn.classList.toggle("active", touchInput.boost);
-  });
-  touchBoostBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-
-if (touchHatchBtn) {
-  touchHatchBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    AudioEngine.unlock();
-    tryToggleTunnelHatch();
-  });
-  touchHatchBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-}
+bindTouchHold(touchHackBtn, "hack", () => {
+  if (gameState !== "playing" || isPaused) return;
+  const activeSc = stations && stations.some((st) => !st.done && st.skillCheck && st.skillCheck.active);
+  if (activeSc) {
+    triggerSkillCheckImpulse();
+  } else if (player && player.inTunnel) {
+    tryExitTunnelHatch();
+  }
+});
 
 if (touchPingBtn) {
-  touchPingBtn.addEventListener("pointerdown", (e) => {
+  const onPingDown = (e) => {
     e.preventDefault();
-    AudioEngine.unlock();
-    const activeSc = stations && stations.some((st) => !st.done && st.skillCheck && st.skillCheck.active);
-    if (activeSc) {
-      triggerSkillCheckImpulse();
-    } else {
-      triggerRadioPing();
+    if (e.pointerType === "touch" && !isTouchDevice) {
+      isTouchDevice = true;
+      document.body.classList.add("touch-active");
     }
-  });
-  touchPingBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-
-if (touchImpulseBtn) {
-  touchImpulseBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
     AudioEngine.unlock();
-    triggerSkillCheckImpulse();
-  });
-  touchImpulseBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+    touchPingBtn.classList.add("active");
+    triggerRadioPing();
+  };
+  const onPingUp = (e) => {
+    if (e) e.preventDefault();
+    touchPingBtn.classList.remove("active");
+  };
+  touchPingBtn.addEventListener("pointerdown", onPingDown);
+  touchPingBtn.addEventListener("pointerup", onPingUp);
+  touchPingBtn.addEventListener("pointercancel", onPingUp);
+  touchPingBtn.addEventListener("pointerleave", onPingUp);
+  touchPingBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 if (startBtn) {
@@ -2189,9 +2238,24 @@ function clearHeldInputs() {
   touchInput.hide = false;
   touchInput.hack = false;
   touchInput.boost = false;
-  [touchLeftBtn, touchRightBtn, touchHideBtn, touchHackBtn, touchBoostBtn].forEach((b) => {
+  for (const s of Object.values(touchPointerSets)) s.clear();
+  [touchLeftBtn, touchRightBtn, touchHideBtn, touchHackBtn, touchBoostBtn, touchPingBtn].forEach((b) => {
     if (b) b.classList.remove("active");
   });
+}
+
+function updateCompactHUDButtons() {
+  const compact = isCompactMobileHUD();
+  if (pauseBtn) {
+    pauseBtn.textContent = compact
+      ? (isPaused ? "▶" : "⏸")
+      : (isPaused ? "[P] ПРОДОЛЖИТЬ" : "[P] ПАУЗА");
+  }
+  if (restartBtn) {
+    restartBtn.textContent = compact ? "↺" : "[R] РЕСТАРТ";
+  }
+  updateRenderModeUI();
+  AudioEngine.updateMuteUI();
 }
 
 function updatePingUI(force = false) {
@@ -2457,8 +2521,8 @@ function setPaused(paused) {
   }
   if (pauseBtn) {
     pauseBtn.classList.toggle("paused-active", isPaused);
-    pauseBtn.textContent = isPaused ? "[P] ПРОДОЛЖИТЬ" : "[P] ПАУЗА";
   }
+  updateCompactHUDButtons();
 
   if (isPaused) {
     clearHeldInputs();
@@ -2891,8 +2955,8 @@ function loadLevel(index, showTitle = false) {
   if (pauseOverlay) pauseOverlay.classList.add("hidden");
   if (pauseBtn) {
     pauseBtn.classList.remove("paused-active");
-    pauseBtn.textContent = "[P] ПАУЗА";
   }
+  updateCompactHUDButtons();
   lastTs = performance.now();
 
   time = 0;
@@ -2924,8 +2988,11 @@ function loadLevel(index, showTitle = false) {
   if (!showTitle) {
     AudioEngine.resumeAudio();
   }
-  if (touchImpulseBtn) touchImpulseBtn.classList.remove("ready");
-  if (touchHatchBtn) touchHatchBtn.classList.remove("ready");
+  if (touchHackBtn) touchHackBtn.classList.remove("skill-ready");
+  if (touchHideBtn) {
+    touchHideBtn.textContent = "HIDE";
+    touchHideBtn.classList.remove("tunnel-exit");
+  }
 
   if (titleOverlay) titleOverlay.classList.toggle("hidden", !showTitle);
   if (resultOverlay) resultOverlay.classList.add("hidden");
@@ -3174,7 +3241,8 @@ function triggerSkillCheckImpulse() {
   if (gameState !== "playing") return;
   for (const st of stations) {
     const sc = st.skillCheck;
-    if (st.done || !st.hacking || !sc.active) continue;
+    const nearStation = !player.inTunnel && !player.hiding && Math.abs(player.x - st.x) < 96;
+    if (st.done || (!st.hacking && !nearStation) || !sc.active) continue;
 
     const inZone = sc.cursor >= sc.zoneStart && sc.cursor <= sc.zoneEnd;
     sc.active = false;
@@ -3721,18 +3789,15 @@ function update(dt) {
   const boostHeld = keys["ShiftLeft"] || keys["ShiftRight"] || touchInput.boost;
   const isMoving = moveLeft || moveRight;
 
-  // Контекстная мобильная кнопка [ ЛЮК ]
-  if (touchHatchBtn) {
-    let canHatch = false;
-    if (player.inTunnel && player.activeTunnel) {
-      const t = player.activeTunnel;
-      canHatch = Math.abs(player.x - t.entryX) <= 38 || Math.abs(player.x - t.exitX) <= 38;
-      if (canHatch) touchHatchBtn.textContent = "ЛЮК ↑";
-    } else if (!escapeMode && !isCoreOverloadActive() && findNearHatch(player.x)) {
-      canHatch = true;
-      touchHatchBtn.textContent = "ЛЮК ↓";
+  // Контекстное обновление кнопки [ HIDE ] -> [ EXIT ] внутри подпольного туннеля
+  if (touchHideBtn) {
+    if (player.inTunnel) {
+      if (touchHideBtn.textContent !== "EXIT") touchHideBtn.textContent = "EXIT";
+      touchHideBtn.classList.add("tunnel-exit");
+    } else {
+      if (touchHideBtn.textContent !== "HIDE") touchHideBtn.textContent = "HIDE";
+      touchHideBtn.classList.remove("tunnel-exit");
     }
-    touchHatchBtn.classList.toggle("ready", canHatch);
   }
 
   if (player.inTunnel && player.activeTunnel) {
@@ -4135,11 +4200,13 @@ function update(dt) {
         sc.zoneStart = 0.34 + Math.random() * Math.max(0.12, 0.52 - zoneW);
         sc.zoneEnd = sc.zoneStart + zoneW;
         sc.windowTimer = 3.2;
+        sc.releaseGrace = 0.65;
         sc.triggeredCount += 1;
         sc.nextTrigger = sc.triggeredCount === 1 ? 0.62 : 2.0;
       }
 
       if (sc.active) {
+        sc.releaseGrace = 0.65;
         anySkillCheckActive = true;
         sc.cursor += sc.dir * sc.speed * dt;
         if (sc.cursor >= 0.98) { sc.cursor = 0.98; sc.dir = -1; }
@@ -4165,7 +4232,20 @@ function update(dt) {
         completeStation(st);
       }
     } else {
-      sc.active = false;
+      // Короткое окно (0.65 сек) позволяет мобильному игроку отпустить [HACK] и тапнуть по [HACK] в зелёной зоне
+      if (sc.active && near && !player.inTunnel && !player.hiding && (sc.releaseGrace || 0) > 0) {
+        sc.releaseGrace -= dt;
+        anySkillCheckActive = true;
+        sc.cursor += sc.dir * sc.speed * dt;
+        if (sc.cursor >= 0.98) { sc.cursor = 0.98; sc.dir = -1; }
+        if (sc.cursor <= 0.02) { sc.cursor = 0.02; sc.dir = 1; }
+        sc.windowTimer -= dt;
+        if (sc.windowTimer <= 0 || sc.releaseGrace <= 0) {
+          sc.active = false;
+        }
+      } else {
+        sc.active = false;
+      }
       if (st.progress > 0) {
         st.progress = Math.max(0, st.progress - dt * 0.16);
       }
@@ -4324,8 +4404,8 @@ function update(dt) {
     player.animTime = 0;
   }
 
-  if (touchImpulseBtn) {
-    touchImpulseBtn.classList.toggle("ready", anySkillCheckActive);
+  if (touchHackBtn) {
+    touchHackBtn.classList.toggle("skill-ready", anySkillCheckActive);
   }
 
   if (activeHack) {
@@ -6414,7 +6494,7 @@ function drawStations(glActive) {
         ctx.fillText(sc.feedbackType === "hit" ? "ИМПУЛЬС +25%!" : "СБОЙ -12%!", st.x, by - 8);
       } else {
         ctx.fillStyle = "#5ceaea";
-        ctx.fillText(isTouchDevice ? "[ IMPULSE ] КАЛИБРОВКА" : "[SPACE] ИМПУЛЬС", st.x, by - 8);
+        ctx.fillText(isTouchDevice ? "[ HACK ] КАЛИБРОВКА" : "[SPACE] ИМПУЛЬС", st.x, by - 8);
       }
 
       // Фон дорожки
@@ -7292,7 +7372,7 @@ function drawTunnels() {
             drawDiegeticHint(
               hx,
               tGy - 46,
-              isTouchDevice ? "[ЛЮК / HIDE] В ЛЮК" : "[S] СПУСТИТЬСЯ В ЛЮК",
+              isTouchDevice ? "[HIDE] В ЛЮК" : "[S] СПУСТИТЬСЯ В ЛЮК",
               "#5ceaea"
             );
           }
@@ -7300,7 +7380,7 @@ function drawTunnels() {
           drawDiegeticHint(
             hx,
             tGy - 46,
-            isTouchDevice ? "[ЛЮК] ВЫЙТИ ИЗ ЛЮКА" : "[W] / [E] ВЫЙТИ ИЗ ЛЮКА",
+            isTouchDevice ? "[EXIT] ВЫЙТИ ИЗ ЛЮКА" : "[W] / [E] ВЫЙТИ ИЗ ЛЮКА",
             "#5ceaea"
           );
         }
@@ -8013,18 +8093,54 @@ function drawOverlay() {
   }
 }
 
+// Корректный пересчёт WebGL/2D viewport и HUD при повороте экрана и ресайзе окна
+let resizeForceDraw = false;
+function handleViewportResize() {
+  const logicalW = 1280;
+  const logicalH = 640;
+  if (canvas.width !== logicalW || canvas.height !== logicalH) {
+    canvas.width = logicalW;
+    canvas.height = logicalH;
+  }
+  if (glCanvas && (glCanvas.width !== logicalW || glCanvas.height !== logicalH)) {
+    glCanvas.width = logicalW;
+    glCanvas.height = logicalH;
+  }
+  if (typeof glRenderer.handleResize === "function") {
+    glRenderer.handleResize();
+  }
+  if (typeof cameraX === "number" && Number.isFinite(cameraX)) {
+    cameraX = Math.max(0, Math.min(Math.max(0, worldWidth - canvas.width), cameraX));
+  }
+  updateCompactHUDButtons();
+  resizeForceDraw = true;
+}
+
+window.addEventListener("resize", handleViewportResize);
+window.addEventListener("orientationchange", () => {
+  handleViewportResize();
+  setTimeout(handleViewportResize, 140);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", handleViewportResize);
+}
+updateCompactHUDButtons();
+
 function loop(ts) {
-  if (isPaused) {
+  if (isPaused && !resizeForceDraw) {
     // Замораживаем логику и сдвигаем lastTs, сохраняя последний кадр на экране без скачка dt
     lastTs = ts;
     requestAnimationFrame(loop);
     return;
   }
 
-  const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+  const dt = isPaused ? 0 : Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
   lastTs = ts;
+  resizeForceDraw = false;
 
-  update(dt);
+  if (!isPaused) {
+    update(dt);
+  }
 
   const sx = (Math.random() - 0.5) * shake;
   const sy = (Math.random() - 0.5) * shake;
