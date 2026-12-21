@@ -85,6 +85,107 @@ body {
   font-weight: bold;
 }
 
+/* Индикатор целостности корпуса SV-09 (4 сегмента по 25 HP + lag-бар урона) */
+.hp-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  background: rgba(12, 20, 26, 0.92);
+  border: 1px solid #2b4452;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.hp-label {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  color: #5ceaea;
+  min-width: 54px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hp-track {
+  position: relative;
+  width: 76px;
+  height: 10px;
+  background: #080d12;
+  border: 1px solid #243642;
+  overflow: hidden;
+}
+
+.hp-lag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #ffae42, #fff2d6);
+  opacity: 0.9;
+}
+
+.hp-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #2cb8c8, #5ceaea);
+  box-shadow: 0 0 8px rgba(92, 234, 234, 0.45);
+  transition: background 0.18s ease;
+}
+
+.hp-segments {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  pointer-events: none;
+}
+
+.hp-segments span {
+  border-right: 1.5px solid rgba(7, 11, 15, 0.9);
+}
+
+.hp-segments span:last-child {
+  border-right: none;
+}
+
+.hp-hud.hp-warn {
+  border-color: #7d6224;
+  background: rgba(30, 22, 10, 0.92);
+}
+
+.hp-hud.hp-warn .hp-label {
+  color: #f0c24b;
+}
+
+.hp-hud.hp-warn .hp-fill {
+  background: linear-gradient(90deg, #d48a20, #f4c65d);
+  box-shadow: 0 0 8px rgba(240, 194, 75, 0.45);
+}
+
+.hp-hud.hp-crit {
+  border-color: #c82a36;
+  background: rgba(38, 10, 14, 0.95);
+  animation: hp-crit-pulse 0.65s ease-in-out infinite alternate;
+}
+
+.hp-hud.hp-crit .hp-label {
+  color: #ff4452;
+}
+
+.hp-hud.hp-crit .hp-fill {
+  background: linear-gradient(90deg, #c81c28, #ff3848);
+  box-shadow: 0 0 10px rgba(255, 56, 72, 0.7);
+}
+
+@keyframes hp-crit-pulse {
+  from { box-shadow: 0 0 4px rgba(255, 42, 56, 0.25); }
+  to { box-shadow: 0 0 14px rgba(255, 42, 56, 0.72); }
+}
+
 .sector-badge {
   padding: 2px 7px;
   background: rgba(20, 32, 42, 0.92);
@@ -744,6 +845,71 @@ body.touch-active .key-hint {
 
 /* В вертикальном режиме (portrait) выносим панель кнопок ПОД канвас в свободное тёмное пространство */
 @media (orientation: portrait) {
+  .terminal-overlay {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .terminal-card {
+    width: min(560px, 96%);
+    padding: 10px 12px;
+    margin-top: auto;
+  }
+
+  .terminal-overlay:not(#title-overlay) .terminal-card {
+    margin-bottom: auto;
+  }
+
+  .terminal-meta {
+    font-size: 9.5px;
+    margin-bottom: 4px;
+  }
+
+  .terminal-title {
+    font-size: clamp(16px, 4.2vw, 24px);
+    margin-bottom: 6px;
+  }
+
+  .terminal-brief {
+    font-size: 10.5px;
+    line-height: 1.35;
+    margin-bottom: 8px;
+  }
+
+  .sector-selector {
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .sector-pick-btn {
+    min-width: 102px;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+
+  .sector-pick-rec {
+    font-size: 8.5px;
+  }
+
+  .terminal-btn {
+    padding: 7px 16px;
+    font-size: 11.5px;
+  }
+
+  /* В portrait выносим [ СБРОС ПРОГРЕССА ] в нормальный поток под [ ЗАПУСК СИСТЕМЫ ], чтобы не наезжал на селектор секторов */
+  .reset-records-btn {
+    position: static;
+    align-self: center;
+    margin: 2px 0 auto;
+    padding: 4px 10px;
+    font-size: 9.5px;
+    flex-shrink: 0;
+  }
+
   .touch-controls {
     position: static;
     width: 100%;
@@ -770,8 +936,10 @@ body.touch-active .key-hint {
     font-size: 20px;
   }
 
-  .touch-btn.impulse-btn {
-    opacity: 0.32;
+  /* В portrait убираем дублирующую кнопку IMPULSE, оставляя компактный PING */
+  .touch-btn.impulse-btn,
+  .touch-btn.impulse-btn.ready {
+    display: none;
   }
 }
 
@@ -780,6 +948,18 @@ body.touch-active .key-hint {
     padding: 6px 8px;
     font-size: 10px;
     gap: 6px 8px;
+  }
+  .hp-hud {
+    padding: 2px 5px;
+    gap: 5px;
+  }
+  .hp-label {
+    font-size: 9.5px;
+    min-width: 44px;
+  }
+  .hp-track {
+    width: 58px;
+    height: 8px;
   }
   .hud-btn {
     padding: 3px 6px;

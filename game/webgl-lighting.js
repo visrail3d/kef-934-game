@@ -27,10 +27,11 @@
 
     void main() {
       vec2 local = u_localRect.xy + a_pos * u_localRect.zw;
+      local.x *= u_flipX;
       float c = cos(u_rotation);
       float s = sin(u_rotation);
       vec2 rotated = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
-      vec2 screenPos = u_anchor + vec2(rotated.x * u_flipX, rotated.y);
+      vec2 screenPos = u_anchor + rotated;
 
       vec2 clip = (screenPos / u_resolution) * 2.0 - 1.0;
       clip.y = -clip.y;
@@ -87,7 +88,7 @@
       vec3 N = texture2D(u_normal, v_uv).rgb * 2.0 - 1.0;
       N.x *= u_flipX;
       if (abs(u_rotation) > 0.0001) {
-        float ang = -u_rotation * u_flipX;
+        float ang = -u_rotation;
         float rc = cos(ang);
         float rs = sin(ang);
         N.xy = vec2(N.x * rc - N.y * rs, N.x * rs + N.y * rc);
@@ -180,13 +181,14 @@
       }
 
       // Emissive Pass: automatically preserve bright cyan/green optics, CRT screens, lamps & red beacons
-      // while excluding matte off-white canisters and hazard yellow stripes.
+      // while excluding matte off-white canisters, slate-blue paint, and hazard yellow stripes.
       float isCyan       = smoothstep(0.74, 0.92, diff.g) * smoothstep(0.74, 0.92, diff.b);
+      float isCyanScreen = smoothstep(0.46, 0.72, diff.b) * smoothstep(0.42, 0.68, diff.g) * smoothstep(0.20, 0.36, diff.b - diff.r);
       float isGreenCRT   = smoothstep(0.42, 0.72, diff.g) * smoothstep(0.14, 0.30, diff.g - max(diff.r, diff.b));
       float isGreenGlow  = smoothstep(0.80, 0.95, diff.g) * smoothstep(0.10, 0.25, diff.g - diff.r);
       float isRedBeacon  = smoothstep(0.56, 0.84, diff.r) * smoothstep(0.18, 0.36, diff.r - max(diff.g, diff.b));
       float isRedCore    = smoothstep(0.84, 0.96, diff.r) * smoothstep(0.10, 0.26, diff.r - diff.b) * smoothstep(0.72, 0.42, diff.g);
-      float emissiveMask = clamp(max(max(isCyan, max(isGreenCRT, isGreenGlow)), max(isRedBeacon, isRedCore)), 0.0, 1.0);
+      float emissiveMask = clamp(max(max(max(isCyan, isCyanScreen), max(isGreenCRT, isGreenGlow)), max(isRedBeacon, isRedCore)), 0.0, 1.0);
 
       float luma = dot(diff.rgb, vec3(0.299, 0.587, 0.114));
       vec3 specColor = totalSpec * mix(vec3(0.76, 0.89, 0.97), diff.rgb + 0.35, 0.45) * (0.45 + 0.55 * smoothstep(0.05, 0.45, luma));
