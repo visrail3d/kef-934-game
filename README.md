@@ -1,45 +1,62 @@
-# KEF-934 // Sector 09
-### 2.5D Industrial Sci-Fi Stealth Prototype — Custom WebGL Normal-Mapped Lighting & Blender-to-2D Pipeline
+# KEF-934 // Sector 09 (`v2.7.1`)
+### 2.5D Industrial Sci-Fi Stealth Game — Custom Vanilla WebGL Lighting, Blender-to-2.5D Pipeline & Multi-Level Campaign
 
 [![Play Live in Browser](https://img.shields.io/badge/%E2%96%B6%20PLAY%20LIVE%20IN%20BROWSER-KEF--934%20%2F%2F%20SECTOR%2009-5ceaea?style=for-the-badge&labelColor=0b1015)](https://visrail3d.github.io/kef-934-game/)
 
-> **Live Demo:** **[https://visrail3d.github.io/kef-934-game/](https://visrail3d.github.io/kef-934-game/)** — runs directly in desktop & mobile browsers with zero installation.
+> **Play Live:** **[https://visrail3d.github.io/kef-934-game/](https://visrail3d.github.io/kef-934-game/)** — runs directly on desktop and mobile browsers (zero installation, zero external libraries).
 
-![KEF-934 // Sector 09 — LIT 2.5D Dynamic Lighting](docs/screenshots/lit_25d.png)
+![KEF-934 // Sector 09 — Stealth Corridor](docs/screenshots/sector09_stealth.png)
 
 ---
 
-## Technical Art & 2.5D WebGL Pipeline
+## Real-Time 2.5D Lighting vs. Camera-Space Normals
 
-**KEF-934 // Sector 09** is a portfolio showcase bridging **3D Hard-Surface Art** and **Real-Time 2.5D Technical Art**: combining a hand-crafted hero industrial prop (**KEF-934-02**, modeled & rendered in **Marmoset Toolbag**) with modular 3D environment/character assets built in **Blender** via **Blender MCP** and illuminated dynamically at 60 FPS with a zero-dependency **WebGL 1.0** normal-mapping renderer.
+Press **`[N]`** live in-game (or tap the HUD debug toggle) to switch between **`LIT 2.5D`**, **`NORMAL MAP`**, and **`UNLIT`** buffers in real time.
 
-| LIT 2.5D (WebGL Dynamic Lighting) | Camera-Space Normal Buffer `[N]` |
+| Real-Time 2.5D Lighting (`LIT 2.5D`) | Camera-Space Normal Buffer (`[N]`) |
 | :---: | :---: |
-| ![LIT 2.5D WebGL Dynamic Lighting](docs/screenshots/lit_25d.png) | ![Camera-Space Normal Buffer](docs/screenshots/normal_buffer.png) |
-
-### Pipeline Highlights
-
-- **Unified 128 px/m Blender MCP Asset Pipeline:** Modular characters (`CHR_ServiceUnit` idle/hide, `CHR_PatrolDrone`), cover props (`PROP_CoverCrate`, `PROP_OverheadLamp`), and seamless architectural tiles (`ENV_ConcreteFloor`, `ENV_BrutalistWall`, `ENV_BlastDoor` closed/open) were generated in Blender under a shared art-direction spec ([`SKILL.md`](.agent/skills/kef934-blender/SKILL.md)) with procedural roughness wear, bump grain, AO grime, and bevel catchlights matched to the hero station.
-- **Batch Camera-Space Normal Map Baking (`*_N.png`):** All 9 modular sprites were batch-rendered through an orthographic `Raw` color-space pass (`view_transform = 'Raw'`, `look = 'None'`) to produce pixel-aligned Camera-Space Normal Maps (`#8080FF` flat front faces, crisp bevel and cylindrical transitions).
-- **Procedural Sobel Normal Generation:** For assets without baked normal maps — including the Marmoset-rendered **KEF-934-02** hero station — the engine synthesizes a soft normal map at load time using a pre-smoothed 3×3 **Sobel** luminance filter so hero props respond seamlessly to dynamic lights.
-- **Custom GLSL Shader (`game/webgl-lighting.js`):**
-  - Hybrid dual-canvas architecture: `#glCanvas` (WebGL) draws the lit 2.5D world while `#gameCanvas` (transparent 2D Canvas) composites volumetric cones, 2D raycast shadows, particles, 1.25× foreground parallax beams, and glitch overlays (with automatic fallback to pure 2D Canvas when WebGL is unavailable).
-  - Supports up to **24 dynamic point & spot lights** per frame with smooth radial/angular attenuation, cool industrial ambient separation (darker backdrop wall vs. foreground), soft **Lambert diffuse**, **Blinn-Phong specular** on metallic bevels and pipes, and selective self-emissive preservation for optics, CRT screens, and beacons.
-  - Physically accurate normal transforms: screen-to-camera Y inversion, automatic `normal.x` flip on horizontally mirrored sprites (`flipX`), and 2D normal rotation matching character movement tilt.
-  - Live portfolio debug switcher via **`[N]`** (`LIT 2.5D` → `NORMAL MAP` → `UNLIT`).
+| ![Real-Time 2.5D Lighting Showcase](docs/screenshots/lit_showcase.png) | ![Camera-Space Normal Buffer](docs/screenshots/normal_buffer.png) |
 
 ---
 
-## Gameplay & Features
+## Tech Stack & Technical Art Pipeline
 
-![KEF-934 // Interactive Hacking Skill-Check](docs/screenshots/hacking_skillcheck.png)
+**100% Vanilla JavaScript + Custom WebGL 1.0 + HTML5 2D Canvas + Web Audio API** — zero game engines, zero bundlers, static GitHub Pages deployment.
 
-- **True 2D Raycast Beam Occlusion:** Patrol drone scanner cones cast 30 real-time rays against cover crate silhouettes, truncating on crate frames to carve accurate dynamic blind spots and grazing edge highlights synchronized with stealth detection.
-- **3-State Drone AI (`PATROL` / `SUSPICIOUS` / `ALERT`):** Drones patrol routes in red, switch to amber (`SUSPICIOUS`) to brake and sweep the player's last spotted position or noise source for 2 seconds, and accelerate aggressively in bright red (`ALERT`) when locked onto the unit.
-- **Interactive Hacking Skill-Check:** Holding `[E]` depressurizes KEF-934 stations while triggering diegetic calibration windows (`[Space]` / `IMPULSE`) — hitting the green-cyan zone surges progress `+25%` with a green WebGL flash, while missing rolls back `-12%`, vents a loud steam cloud with a red flash, and draws the nearest drone to investigate.
-- **Emergency Escape Escalation:** Restarting the final station triggers an 18-second blast-door lockdown countdown, shifting overhead lights to pulsing crimson, accelerating drones by `+35%`, and activating a cyclical klaxon siren until extraction — ending with a mission summary & rank card (`S` / `A` / `B`).
-- **Procedural Web Audio API Soundscape:** Zero external audio files — synthesized corridor hum, ventilation hiss, telemetry pulses, pneumatic steam releases, faulty lamp spark crackles, scanner proximity alarms, and emergency sirens with instant `[M]` mute and `AudioContext` suspend on pause.
-- **Pause System & Responsive Mobile UX:** Full freeze-frame pause (`[P]` / `[Esc]` + automatic pause on tab switch via `visibilitychange`), smooth camera look-ahead, diegetic world hints, and adaptive touch controls (docked cleanly below the canvas in portrait mode, compact semi-transparent corner controls in landscape).
+- **3D-to-2.5D Blender Asset & Sprite-Sheet Pipeline:**
+  - Combines hand-crafted 3D hero assets (**KEF-934-02** station & **Sci-Fi Control Panel** `PROP_ControlPanel_sheet` with 2-frame active/powered-off states) and modular brutalist assets built in **Blender** (`bpy` / Blender MCP under [`SKILL.md`](.agent/skills/kef934-blender/SKILL.md)) at a unified **128 px/m** orthographic scale.
+  - Multi-frame 3D animated sprite sheets (`CHR_ServiceUnit_move_sheet`, `CHR_ServiceUnit_hack_sheet`, `ENV_BlastDoor_open_sheet`, `PROP_ControlPanel_sheet`) and modular wall/floor variations (`ENV_BrutalistWall*`, `ENV_ConcreteFloor*`) exported as paired **Diffuse (`AgX`) + Camera-Space Normal Maps (`Raw`, `#8080FF` neutral front)**.
+  - Procedural **3×3 Sobel Normal Map** generation at load time for hero props without baked normal passes.
+- **Custom GLSL 2.5D Lighting & Normal Rotation (`game/webgl-lighting.js`):**
+  - Up to **24 dynamic point & spot lights** per frame (overhead lamps, drone scanner cones, camera beams, laser gates, station flashes, wall control panels, and Overseer searchlight) with **Lambert diffuse**, **Blinn-Phong specular**, and automatic **Emissive Pass** preservation for cyan/CRT displays and warning beacons.
+  - Accurate **2D Normal Map Rotation & Mirroring** in GLSL (`u_flipX` + `u_rotation`) so both tilted ramp slabs and the SV-09 service unit keep physically consistent highlights and camera-space normals while driving up/down slopes in either direction.
+  - **Dynamic 2.5D Wall Shadows:** Real-time projected shadows cast from up to **16 occluders** (SV-09, cover crates, stations, and moving Core Hall shields) onto the background wall and wall-mounted control panels with soft penumbra.
+- **2-Pass Framebuffer (FBO) Post-Processing:**
+  - Offscreen FBO pass followed by a custom fullscreen post-process shader applying **9-tap soft Bloom**, subtle **animated Film Grain**, dynamic **radial Chromatic Aberration** (scaling with alert level, damage hits, and Emergency Escape), and **ACES-inspired filmic tonemapping** — cleanly bypassed in `[N]` Normal Buffer mode.
+- **Procedural Web Audio API Soundscape:**
+  - Zero external audio files — real-time synthesized adaptive dark-ambient soundtrack (`stealth` / `suspicious` / `alert`), corridor hum, metallic damage/EMP impacts, repair chimes, pneumatic steam bursts, floor grate clangs, faulty lamp short-circuits, radio pings, and klaxon sirens (full mute `[M]` and `AudioContext` pause on `[P]` / tab switch).
+
+---
+
+## Multi-Level Campaign & Gameplay Showcase
+
+| Multi-Level Ramps & 2D Camera (`SECTOR 10`) | Underground Cable Tunnels & Stealth (`SECTOR 10`) |
+| :---: | :---: |
+| ![Sector 10 Multi-Level Ramp](docs/screenshots/sector10_ramp.png) | ![Sector 10 Underground Cable Tunnel](docs/screenshots/sector10_tunnel.png) |
+
+### 3-Sector Campaign & Core Mechanics
+
+- **3 Distinct Sectors with Multi-Level Terrain & 2D Camera:**
+  - **SECTOR 09 // Entry Airlock** — cyan industrial corridor with 4 KEF-934 stations, upper overlook ramp, underground descent, and introductory tunnel route.
+  - **SECTOR 10 // Reactor Corridor** — amber reactor shaft descent and sustained gallery climb featuring cyclic steam vents, noisy floor grates, wall security cameras, faulty short-circuiting lamps, and underground bypasses.
+  - **SECTOR 11 // System Core** — violet upper-tier descent through linked laser gates, wall cameras, and tunnels culminating in the subterranean **Core Hall (`CORE_OVERLOAD`)** finale: dodge the sweeping AI Overseer searchlight behind moving armored shields while purging 3 thermal valves before core temperature reaches 100%.
+- **Tactical Stealth & Environmental Interaction:**
+  - **2D Raycast Beam Occlusion** for drone scanners, wall security cameras, and the Overseer searchlight.
+  - **`[Q]` Radio Ping** decoy to lure patrolling drones, **`[Shift]` Boost** with acoustic noise rings, cyclic **Steam Vents** (temporary cover), **Noisy Floor Grates**, **Short-Circuiting Lamps** (temporary darkness cover), **Underground Cable Tunnels** (floor hatches), **Wall Security Cameras + Fuse Panels** (14s reboot), and station-linked **Laser Gates**.
+- **Hull Integrity (HP) System & Interactive Skill-Checks:**
+  - 100 HP segmented hull integrity bar with damage lag bar, brief invulnerability frames (`1.4s`), EMP/laser/camera/thermal beam damage, diegetic low-HP sparks & warning vignette, and `+20 HP` field repair upon depressurizing KEF-934 stations (with interactive calibration skill-checks).
+- **Replayability, Lore & Mobile Support:**
+  - Hidden **Data Cores** unlocking **`S+`** rank (zero damage + zero alerts + all cores), non-blocking terminal lore logs, persistent per-sector best time/rank/core records saved in **`localStorage`**, and full responsive **mobile multitouch** controls (Pointer Events, dynamic `HIDE`/`EXIT` & `HACK` skill-check tapping, safe-area layout, and orientation resize handling).
 
 ---
 
@@ -47,19 +64,30 @@
 
 | Action | Desktop | Mobile / Touch |
 | :--- | :--- | :--- |
-| Move Left / Right | `A` / `D` or `←` / `→` | Hold `◀` / `▶` |
-| Crouch / Hide in Cover | `S` or `↓` | Hold `HIDE` |
-| Depressurize Station | Hold `E` | Hold `HACK` |
-| Skill-Check Calibration Impulse | `Space` | Tap `IMPULSE` |
-| Pause / Resume | `P` or `Esc` | HUD `[P] ПАУЗА` |
-| Restart Sector | `R` | HUD `[R] РЕСТАРТ` |
-| Cycle Lighting Debug (`LIT` / `NORMAL` / `UNLIT`) | `N` | HUD `[N] РЕЖИМ` |
-| Toggle Audio Mute | `M` | HUD `[M] ЗВУК` |
+| Move Left / Right | `A` / `D` or `←` / `→` | Hold `◀` / `▶` (Left Thumb) |
+| Boost (Generates Noise) | Hold `Shift` | Hold `BOOST` (Left Thumb) |
+| Crouch / Cover / Tunnel Hatch | `S` / `↓` (Exit: `W` / `↑` / `E`) | Hold `HIDE` / Tap over hatch (`EXIT` in tunnel) |
+| Hack / Valve Purge / Skill-Check | Hold `E` + Tap `Space` | Hold `HACK` / Tap `HACK` on calibration |
+| Radio Ping Decoy | `Q` | Tap `PING` (shows cooldown) |
+| Pause / Resume | `P` or `Esc` | HUD `⏸` / `[P] ПАУЗА` |
+| Quick Restart | `R` | HUD `↺` / `[R] РЕСТАРТ` |
+| Lighting Debug (`LIT` / `NRM` / `RAW`) | `N` | HUD `[N]` |
+| Toggle Audio Mute | `M` | HUD `🔊` / `[M]` |
 
 ---
 
-## Tech Stack
+## Local Setup
 
-- **3D & Baking:** Blender (Python `bpy` via Blender MCP), Marmoset Toolbag (`KEF-934-02` Hero Asset), AgX & Raw Normal Pass
-- **Rendering:** Vanilla WebGL 1.0 (custom GLSL ES 1.00 shaders, Sobel normal synthesis) + HTML5 2D Canvas overlay
-- **Audio & UI:** Web Audio API (procedural synthesis), Vanilla JavaScript, Responsive CSS3, static GitHub Pages deployment
+Because WebGL texture uploads require HTTP (not `file://`), run a local static server from the repository root:
+
+```bash
+python -m http.server 8000
+```
+
+Then open [http://localhost:8000/](http://localhost:8000/) (redirects automatically to `./game/index.html`).
+
+---
+
+## Author
+
+**Visrail Khamaev (Висраил3д)** — 3D Artist / Technical Art
