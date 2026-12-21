@@ -24,8 +24,10 @@
       </div>
       <div class="hud-right">
         <span class="key-hint">A / D — ХОД</span>
+        <span class="key-hint">SHIFT — БЕГ</span>
         <span class="key-hint">S — УКРЫТИЕ</span>
         <span class="key-hint">E / SPACE — ВЗЛОМ</span>
+        <button id="ping-btn" class="hud-btn ping-ready" type="button">[Q] ИМПУЛЬС: ГОТОВ</button>
         <button id="pause-btn" class="hud-btn" type="button">[P] ПАУЗА</button>
         <button id="restart-btn" class="hud-btn" type="button">[R] РЕСТАРТ</button>
         <button id="render-mode-btn" class="hud-btn" type="button">[N] РЕЖИМ: LIT 2.5D</button>
@@ -40,15 +42,22 @@
       <!-- Стартовый терминал KEF-934 -->
       <div class="terminal-overlay" id="title-overlay">
         <div class="terminal-card">
-          <div class="terminal-meta">TERMINAL LINK // SECTOR 09 // UNIT SV-09</div>
-          <h1 class="terminal-title"><span class="nowrap">KEF-934</span> // SECTOR 09</h1>
-          <p class="terminal-brief">
+          <div class="terminal-meta" id="title-meta">TERMINAL LINK // SECTOR 09 // UNIT SV-09</div>
+          <h1 class="terminal-title" id="title-heading"><span class="nowrap">KEF-934</span> // SECTOR 09</h1>
+          <p class="terminal-brief" id="title-brief">
             Перезапусти 2 станции сброса давления, скрываясь от сканеров дронов за контейнерами.<br />
             После разблокировки прорвись к эвакуационному шлюзу до его герметизации.
           </p>
+          <div class="sector-selector" id="sector-selector" role="group" aria-label="Выбор сектора">
+            <button class="sector-pick-btn active" data-level="0" data-theme="cyan" type="button">[ SECTOR 09 ]</button>
+            <button class="sector-pick-btn" data-level="1" data-theme="amber" type="button">[ SECTOR 10 ]</button>
+            <button class="sector-pick-btn" data-level="2" data-theme="violet" type="button">[ SECTOR 11 ]</button>
+          </div>
           <div class="terminal-keys">
             <span><b>A / D</b> — движение</span>
+            <span><b>SHIFT</b> — ускорение (шум)</span>
             <span><b>S</b> — укрытие</span>
+            <span><b>Q</b> — радио-приманка</span>
             <span><b>E</b> — взлом + <b>SPACE</b> импульс</span>
             <span><b>N</b> — свет / нормали</span>
           </div>
@@ -63,8 +72,11 @@
           <h2 class="terminal-title">СИСТЕМА НА ПАУЗЕ // <span class="nowrap">KEF-934</span></h2>
           <div class="terminal-keys pause-keys">
             <span><b>A / D</b> — движение</span>
+            <span><b>SHIFT</b> — ускорение (шум)</span>
             <span><b>S</b> — укрытие</span>
-            <span><b>E</b> — взлом + <b>SPACE</b> импульс</span>
+            <span><b>Q</b> — радио-приманка</span>
+            <span><b>E</b> — взлом / снятие барьеров</span>
+            <span><b>SPACE</b> — импульс калибровки</span>
             <span><b>N</b> — свет / нормали</span>
             <span><b>M</b> — звук</span>
             <span><b>P / ESC</b> — пауза</span>
@@ -106,8 +118,10 @@
       <div class="touch-group touch-left">
         <button class="touch-btn dir-btn" id="touch-left" type="button" aria-label="Влево">◀</button>
         <button class="touch-btn dir-btn" id="touch-right" type="button" aria-label="Вправо">▶</button>
+        <button class="touch-btn boost-btn" id="touch-boost" type="button" aria-label="Ускорение">BOOST</button>
       </div>
       <div class="touch-group touch-right">
+        <button class="touch-btn ping-btn" id="touch-ping" type="button" aria-label="Радио-импульс">PING</button>
         <button class="touch-btn action-btn impulse-btn" id="touch-impulse" type="button">IMPULSE</button>
         <button class="touch-btn action-btn" id="touch-hide" type="button">HIDE</button>
         <button class="touch-btn action-btn hack-btn" id="touch-hack" type="button">HACK</button>
