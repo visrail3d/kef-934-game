@@ -10,10 +10,14 @@ const sectorEl = document.getElementById("sector-text");
 const dataEl = document.getElementById("data-text");
 const objectiveEl = document.getElementById("objective-text");
 const muteBtn = document.getElementById("mute-btn");
+const muteValEl = document.getElementById("mute-val");
 const renderModeBtn = document.getElementById("render-mode-btn");
+const renderModeValEl = document.getElementById("render-mode-val");
 const restartBtn = document.getElementById("restart-btn");
 const pauseBtn = document.getElementById("pause-btn");
 const pingBtn = document.getElementById("ping-btn");
+const pingRingFillEl = document.getElementById("ping-ring-fill");
+const PING_RING_CIRCUMFERENCE = 2 * Math.PI * 14;
 
 const titleOverlay = document.getElementById("title-overlay");
 const titleMetaEl = document.getElementById("title-meta");
@@ -530,16 +534,22 @@ function isCompactMobileHUD() {
 
 function updateRenderModeUI() {
   if (!renderModeBtn) return;
-  const compact = isCompactMobileHUD();
   if (!glRenderer.available) {
-    renderModeBtn.textContent = compact ? "[2D]" : "[N] 2D FALLBACK";
+    if (renderModeValEl) {
+      renderModeValEl.textContent = "2D FALLBACK";
+    } else {
+      renderModeBtn.textContent = "[N] 2D FALLBACK";
+    }
     renderModeBtn.classList.remove("debug-normal", "debug-unlit");
     renderModeBtn.classList.add("muted");
     return;
   }
   renderModeBtn.classList.remove("muted", "debug-normal", "debug-unlit");
-  const shortLabels = ["[N] LIT", "[N] NRM", "[N] RAW"];
-  renderModeBtn.textContent = compact ? shortLabels[renderMode] : `[N] РЕЖИМ: ${RENDER_MODE_LABELS[renderMode]}`;
+  if (renderModeValEl) {
+    renderModeValEl.textContent = RENDER_MODE_LABELS[renderMode];
+  } else {
+    renderModeBtn.textContent = `[N] РЕЖИМ: ${RENDER_MODE_LABELS[renderMode]}`;
+  }
   if (renderMode === 1) renderModeBtn.classList.add("debug-normal");
   if (renderMode === 2) renderModeBtn.classList.add("debug-unlit");
 }
@@ -549,6 +559,9 @@ function cycleRenderMode() {
   renderMode = (renderMode + 1) % 3;
   glRenderer.setDebugMode(renderMode);
   updateRenderModeUI();
+  if (typeof isPaused !== "undefined" && isPaused) {
+    resizeForceDraw = true;
+  }
 }
 
 if (renderModeBtn) {
@@ -582,10 +595,11 @@ const AudioEngine = (() => {
 
   function updateMuteUI() {
     if (!muteBtn) return;
-    const compact = isCompactMobileHUD();
-    muteBtn.textContent = compact
-      ? (muted ? "🔇" : "🔊")
-      : (muted ? "[M] ЗВУК: ВЫКЛ" : "[M] ЗВУК: ВКЛ");
+    if (muteValEl) {
+      muteValEl.textContent = muted ? "ВЫКЛ" : "ВКЛ";
+    } else {
+      muteBtn.textContent = muted ? "[M] ЗВУК: ВЫКЛ" : "[M] ЗВУК: ВКЛ";
+    }
     muteBtn.classList.toggle("muted", muted);
   }
 
@@ -1949,6 +1963,7 @@ window.addEventListener("keydown", (e) => {
 
   if (isPaused) {
     if (e.code === "KeyM" && !e.repeat) AudioEngine.toggleMute();
+    if (e.code === "KeyN" && !e.repeat) cycleRenderMode();
     if (e.code === "KeyR" && !e.repeat) {
       setPaused(false);
       loadLevel(currentLevelIndex, false);
@@ -2245,15 +2260,6 @@ function clearHeldInputs() {
 }
 
 function updateCompactHUDButtons() {
-  const compact = isCompactMobileHUD();
-  if (pauseBtn) {
-    pauseBtn.textContent = compact
-      ? (isPaused ? "▶" : "⏸")
-      : (isPaused ? "[P] ПРОДОЛЖИТЬ" : "[P] ПАУЗА");
-  }
-  if (restartBtn) {
-    restartBtn.textContent = compact ? "↺" : "[R] РЕСТАРТ";
-  }
   updateRenderModeUI();
   AudioEngine.updateMuteUI();
 }
@@ -2261,14 +2267,21 @@ function updateCompactHUDButtons() {
 function updatePingUI(force = false) {
   const ready = pingCooldown <= 0.01;
   const secs = Math.ceil(pingCooldown);
-  const hudText = ready ? "[Q] ИМПУЛЬС: ГОТОВ" : `[Q] ИМПУЛЬС: ${secs}s`;
-  if (!force && hudText === lastPingHudText) return;
-  lastPingHudText = hudText;
+  const ratio = ready ? 1 : Math.max(0, Math.min(1, 1 - pingCooldown / PING_COOLDOWN));
+
+  if (pingRingFillEl) {
+    const dashOffset = PING_RING_CIRCUMFERENCE * (1 - ratio);
+    pingRingFillEl.style.strokeDashoffset = dashOffset.toFixed(2);
+  }
+
+  const stateKey = ready ? "ready" : `cd_${secs}`;
+  if (!force && stateKey === lastPingHudText) return;
+  lastPingHudText = stateKey;
 
   if (pingBtn) {
-    pingBtn.textContent = hudText;
     pingBtn.classList.toggle("ping-ready", ready);
     pingBtn.classList.toggle("ping-cd", !ready);
+    pingBtn.setAttribute("aria-label", ready ? "Радио-импульс [Q]: готов" : `Радио-импульс [Q]: ${secs}s`);
   }
   if (touchPingBtn) {
     touchPingBtn.textContent = ready ? "PING" : `${secs}s`;
@@ -2278,8 +2291,24 @@ function updatePingUI(force = false) {
 
 function updateDataHUD() {
   if (!dataEl) return;
-  dataEl.textContent = `DATA [${sectorCoresCollected}/${sectorCoresTotal}]`;
+  dataEl.textContent = `DATA ${sectorCoresCollected}/${sectorCoresTotal}`;
   dataEl.classList.toggle("all-collected", sectorCoresTotal > 0 && sectorCoresCollected >= sectorCoresTotal);
+}
+
+let lastStatusKey = "";
+function setStatusBadge(text, variant = "") {
+  if (!statusEl) return;
+  const key = `${text}|${variant}`;
+  if (key === lastStatusKey) return;
+  lastStatusKey = key;
+
+  if (!text) {
+    statusEl.textContent = "";
+    statusEl.className = "hud-status-badge hidden";
+    return;
+  }
+  statusEl.textContent = text;
+  statusEl.className = variant ? `hud-status-badge status-${variant}` : "hud-status-badge";
 }
 
 function recalcCampaignCoreTotal(startIdx) {
@@ -2567,13 +2596,14 @@ function hexToRgbNorm(hex) {
 
 function updateSectorUI(lvl = currentLevel) {
   if (sectorEl) {
-    sectorEl.textContent = `${lvl.id} [${currentLevelIndex + 1}/${LEVELS.length}]`;
+    const shortId = lvl.id.replace("SECTOR", "SEC");
+    sectorEl.textContent = `${shortId} [${currentLevelIndex + 1}/${LEVELS.length}]`;
     sectorEl.classList.remove("sector-amber", "sector-violet");
     if (lvl.badgeClass) sectorEl.classList.add(lvl.badgeClass);
   }
   document.title = `KEF-934 // ${lvl.id}`;
   if (pauseMetaEl) {
-    pauseMetaEl.textContent = `STANDBY MODE // ${lvl.id} // UNIT SV-09`;
+    pauseMetaEl.textContent = `DIAGNOSTICS // ${lvl.id} // SV-09`;
   }
   if (titleMetaEl) {
     titleMetaEl.textContent = `TERMINAL LINK // ${lvl.id} // UNIT SV-09`;
@@ -2608,10 +2638,7 @@ function startGame() {
   gameState = "playing";
   runTime = 0;
   alertCount = 0;
-  if (statusEl) {
-    statusEl.textContent = "СТАТУС: АКТИВЕН";
-    statusEl.style.color = "#4ade4a";
-  }
+  setStatusBadge("");
 }
 
 function handleResultAction() {
@@ -3083,12 +3110,9 @@ function loadLevel(index, showTitle = false) {
   updateSectorUI(lvl);
   if (objectiveEl) {
     objectiveEl.classList.remove("escape-alert");
-    objectiveEl.textContent = `ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [0 / ${stations.length}]`;
+    objectiveEl.textContent = `KEF-934 0/${stations.length}`;
   }
-  if (statusEl) {
-    statusEl.textContent = showTitle ? "СТАТУС: ОЖИДАНИЕ" : "СТАТУС: АКТИВЕН";
-    statusEl.style.color = showTitle ? "#5ceaea" : "#4ade4a";
-  }
+  setStatusBadge("");
 
   initAmbientWorld(lvl);
 }
@@ -3101,12 +3125,12 @@ function updateHpHUD() {
   if (!player) return;
   const pct = Math.max(0, Math.min(100, (player.hp / Math.max(1, player.maxHp)) * 100));
   const lagPct = Math.max(pct, Math.min(100, (player.hpLag / Math.max(1, player.maxHp)) * 100));
-  if (hpTextEl) hpTextEl.textContent = `HP ${Math.ceil(pct)}%`;
+  if (hpTextEl) hpTextEl.textContent = `${Math.ceil(pct)}`;
   if (hpFillEl) hpFillEl.style.width = `${pct.toFixed(1)}%`;
   if (hpLagEl) hpLagEl.style.width = `${lagPct.toFixed(1)}%`;
   if (hpHudEl) {
-    hpHudEl.classList.toggle("hp-warn", pct <= 60 && pct >= 30);
-    hpHudEl.classList.toggle("hp-crit", pct < 30);
+    hpHudEl.classList.toggle("hp-warn", pct < 40 && pct >= 20);
+    hpHudEl.classList.toggle("hp-crit", pct < 20);
   }
 }
 
@@ -4568,7 +4592,7 @@ function update(dt) {
       shake = 14;
       AudioEngine.playDoorSeal();
       if (objectiveEl) {
-        objectiveEl.textContent = "ШЛЮЗ ГЕРМЕТИЗИРОВАН // 00.0s";
+        objectiveEl.textContent = "ШЛЮЗ 0.0s";
       }
       showResultCard("sealed");
       return;
@@ -4863,66 +4887,54 @@ function update(dt) {
   const overloadBpm = overloadActive && coreOverload.temp > 75 ? 138 : 130;
   AudioEngine.updateMusic(dt, musicMode, overloadBpm);
 
-  // HUD
+  // Минималистичный угловой HUD: бейдж статуса показывается ТОЛЬКО когда статус != АКТИВЕН
   if (hitByOverseer) {
-    statusEl.textContent = "СТАТУС: ЗАХВАТ ПРОЖЕКТОРОМ!";
-    statusEl.style.color = "#ff2244";
+    setStatusBadge("ЗАХВАТ ПРОЖЕКТОРОМ", "danger");
   } else if (spotted) {
-    statusEl.textContent = "СТАТУС: ОБНАРУЖЕН!";
-    statusEl.style.color = "#ff2222";
+    setStatusBadge("ОБНАРУЖЕН", "danger");
   } else if (overloadActive) {
-    statusEl.textContent = `СТАТУС: ЯДРО ${Math.round(coreOverload.temp)}% (+30%)`;
-    statusEl.style.color = coreOverload.temp > 75 ? "#ff3b3b" : "#ff9b3d";
+    setStatusBadge(`ЯДРО ${Math.round(coreOverload.temp)}%`, coreOverload.temp > 75 ? "danger" : "warn");
   } else if (isCoreStabilized()) {
-    statusEl.textContent = "СТАТУС: ЯДРО В НОРМЕ";
-    statusEl.style.color = "#5ceaea";
+    setStatusBadge("ЯДРО В НОРМЕ", "stealth");
   } else if (escapeMode && thermalWarnTimer > 0) {
-    statusEl.textContent = "СТАТУС: ТЕРМОСКАН — БЕГИ!";
-    statusEl.style.color = "#ff3838";
+    setStatusBadge("ТЕРМОСКАН", "danger");
   } else if (escapeMode) {
-    statusEl.textContent = "СТАТУС: ФОРСАЖ (+35%)";
-    statusEl.style.color = "#ffb347";
+    setStatusBadge("ФОРСАЖ +35%", "warn");
   } else if (player.inTunnel) {
-    statusEl.textContent = "СТАТУС: В ТУННЕЛЕ";
-    statusEl.style.color = "#5ceaea";
+    setStatusBadge("В ТУННЕЛЕ", "stealth");
   } else if (player.inSteam) {
-    statusEl.textContent = "СТАТУС: СКРЫТ В ПАРУ";
-    statusEl.style.color = "#7ef4f4";
+    setStatusBadge("СКРЫТ В ПАРУ", "stealth");
   } else if (player.inDarkness) {
-    statusEl.textContent = "СТАТУС: СКРЫТ В ТЕМНОТЕ";
-    statusEl.style.color = "#93c5fd";
+    setStatusBadge("В ТЕМНОТЕ", "stealth");
   } else if (player.concealed) {
-    statusEl.textContent = anySuspicious ? "СТАТУС: В ТЕНИ (ПОИСК)" : "СТАТУС: В УКРЫТИИ";
-    statusEl.style.color = "#5ceaea";
+    setStatusBadge(anySuspicious ? "УКРЫТИЕ · ПОИСК" : "УКРЫТИЕ", "stealth");
   } else if (player.boosting) {
-    statusEl.textContent = "СТАТУС: УСКОРЕНИЕ (ШУМ)";
-    statusEl.style.color = "#f0c24b";
+    setStatusBadge("ШУМ · БЕГ", "warn");
   } else if (activeHack) {
-    statusEl.textContent = "СТАТУС: СБРОС ДАВЛЕНИЯ...";
-    statusEl.style.color = "#4ade4a";
+    setStatusBadge("ВЗЛОМ", "stealth");
   } else if (anySuspicious) {
-    statusEl.textContent = "СТАТУС: ДРОН НАСТОРОЖЕ";
-    statusEl.style.color = "#f0c24b";
+    setStatusBadge("ПОИСК", "warn");
   } else {
-    statusEl.textContent = "СТАТУС: АКТИВЕН";
-    statusEl.style.color = "#4ade4a";
+    setStatusBadge("");
   }
 
-  if (overloadActive) {
-    const purgedCount = coreOverload.valves.filter((v) => v.purged).length;
-    objectiveEl.classList.add("escape-alert");
-    objectiveEl.textContent = `ПЕРЕГРУЗКА ЯДРА: ${Math.round(coreOverload.temp)}% // КЛАПАНЫ [${purgedCount} / ${coreOverload.valves.length}]`;
-  } else if (isCoreStabilized()) {
-    objectiveEl.classList.remove("escape-alert");
-    objectiveEl.textContent = "ЯДРО СТАБИЛИЗИРОВАНО — ПРОЙДИТЕ К ЭВАКУАЦИОННОМУ ШЛЮЗУ →";
-  } else if (escapeMode) {
-    objectiveEl.classList.add("escape-alert");
-    objectiveEl.textContent = `АВАРИЙНЫЙ ПОБЕГ // ГЕРМЕТИЗАЦИЯ ЧЕРЕЗ ${escapeTimer.toFixed(1)}s →`;
-  } else {
-    objectiveEl.classList.remove("escape-alert");
-    objectiveEl.textContent = door.open
-      ? "ШЛЮЗ ОТКРЫТ — ПРОЙДИТЕ К ЭВАКУАЦИОННОЙ ДВЕРИ →"
-      : `ЦЕЛЬ: ПЕРЕЗАПУСТИТЬ СТАНЦИИ KEF-934 [${doneCount} / ${stations.length}]`;
+  if (objectiveEl) {
+    if (overloadActive) {
+      const purgedCount = coreOverload.valves.filter((v) => v.purged).length;
+      objectiveEl.classList.add("escape-alert");
+      objectiveEl.textContent = `CORE ${Math.round(coreOverload.temp)}% · ${purgedCount}/${coreOverload.valves.length}`;
+    } else if (isCoreStabilized()) {
+      objectiveEl.classList.remove("escape-alert");
+      objectiveEl.textContent = "ШЛЮЗ ОТКРЫТ →";
+    } else if (escapeMode) {
+      objectiveEl.classList.add("escape-alert");
+      objectiveEl.textContent = `ШЛЮЗ ${escapeTimer.toFixed(1)}s`;
+    } else {
+      objectiveEl.classList.remove("escape-alert");
+      objectiveEl.textContent = door.open
+        ? "ШЛЮЗ ОТКРЫТ →"
+        : `KEF-934 ${doneCount}/${stations.length}`;
+    }
   }
 }
 
@@ -6383,35 +6395,267 @@ function drawContactShadow(x, y, rx, ry, alpha = 0.6) {
   ctx.restore();
 }
 
-function drawDiegeticHint(x, y, text, accent = "#5ceaea") {
-  const floatY = y + Math.sin(time * 4.2 + x * 0.02) * 3.5;
-  ctx.save();
-  ctx.font = "bold 12px Consolas, monospace";
-  const padX = 11;
-  const w = Math.max(108, ctx.measureText(text).width + padX * 2);
-  const h = 24;
-  const bx = x - w / 2;
-  const by = floatY - h;
-
-  ctx.fillStyle = "rgba(10, 15, 20, 0.88)";
-  ctx.fillRect(bx, by, w, h);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(bx, by, w, h);
-
-  // Маленький указатель вниз
-  ctx.fillStyle = accent;
+function drawChamferedPlaque(bx, by, w, h, ch = 5) {
   ctx.beginPath();
-  ctx.moveTo(x - 5, floatY);
-  ctx.lineTo(x + 5, floatY);
-  ctx.lineTo(x, floatY + 5);
+  ctx.moveTo(bx + ch, by);
+  ctx.lineTo(bx + w, by);
+  ctx.lineTo(bx + w, by + h - ch);
+  ctx.lineTo(bx + w - ch, by + h);
+  ctx.lineTo(bx, by + h);
+  ctx.lineTo(bx, by + ch);
+  ctx.closePath();
+}
+
+function drawDiegeticPrompt(x, y, keyTag, label, accent = "#6ec6ca") {
+  const floatY = y + Math.sin(time * 3.4 + x * 0.015) * 1.8;
+  ctx.save();
+  ctx.font = "bold 10.5px Consolas, monospace";
+  const keyStr = keyTag ? `[${keyTag}]` : "";
+  const gap = keyStr && label ? 6 : 0;
+  const keyW = keyStr ? ctx.measureText(keyStr).width : 0;
+  const labelW = label ? ctx.measureText(label).width : 0;
+  const padX = 9;
+  const w = Math.max(66, keyW + gap + labelW + padX * 2);
+  const h = 21;
+  const bx = Math.round(x - w * 0.5);
+  const by = Math.round(floatY - h);
+
+  drawChamferedPlaque(bx, by, w, h, 5);
+  ctx.fillStyle = "rgba(8, 11, 14, 0.86)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(190, 212, 222, 0.24)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Тонкая акцентная риска слева
+  ctx.fillStyle = accent;
+  ctx.fillRect(bx, by + 5, 2, h - 5);
+
+  // Компактный указатель вниз к объекту
+  ctx.beginPath();
+  ctx.moveTo(x - 3.5, by + h);
+  ctx.lineTo(x + 3.5, by + h);
+  ctx.lineTo(x, by + h + 4);
   ctx.closePath();
   ctx.fill();
 
+  const textStartX = bx + (w - (keyW + gap + labelW)) * 0.5;
+  const textY = by + 14;
+  ctx.textAlign = "left";
+  if (keyStr) {
+    ctx.fillStyle = accent;
+    ctx.fillText(keyStr, textStartX, textY);
+  }
+  if (label) {
+    ctx.fillStyle = keyStr ? "#d4e0e6" : accent;
+    ctx.fillText(label, textStartX + keyW + gap, textY);
+  }
+  ctx.restore();
+}
+
+function drawDroneStatusTag(x, y, text, accent = "#d89b3c") {
+  if (!text) return;
+  ctx.save();
+  ctx.font = "bold 10px Consolas, monospace";
+  const padX = 7;
+  const w = ctx.measureText(text).width + padX * 2;
+  const h = 18;
+  const bx = Math.round(x - w * 0.5);
+  const by = Math.round(y - h);
+  drawChamferedPlaque(bx, by, w, h, 4);
+  ctx.fillStyle = "rgba(8, 11, 14, 0.82)";
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = accent;
-  ctx.fillText(text, x, by + 16);
+  ctx.fillText(text, x, by + 12.5);
   ctx.restore();
+}
+
+// Единая система контекстной подсказки: в один момент времени — строго ОДИН маркер над ближайшим интерактивным объектом
+function drawUnifiedContextPrompt() {
+  if (gameState !== "playing" || !player) return;
+
+  let best = null;
+  const consider = (candidate) => {
+    const score = candidate.dist + (candidate.prio || 0) * 12;
+    if (!best || score < best.score) {
+      best = { ...candidate, score };
+    }
+  };
+
+  if (player.inTunnel) {
+    const t = player.activeTunnel;
+    if (t) {
+      const tGy = getGroundY((t.entryX + t.exitX) * 0.5);
+      for (const hx of [t.entryX, t.exitX]) {
+        const dist = Math.abs(player.x - hx);
+        if (dist <= 48) {
+          consider({
+            x: hx,
+            y: tGy - 44,
+            key: isTouchDevice ? "EXIT" : "W",
+            label: "ВЫХОД",
+            accent: "#6ec6ca",
+            dist,
+            prio: 0,
+          });
+        }
+      }
+    }
+    if (best) drawDiegeticPrompt(best.x, best.y, best.key, best.label, best.accent);
+    return;
+  }
+
+  // 1) Станции KEF-934 (подавляем, если активна шкала Skill-Check калибровки)
+  if (stations) {
+    for (const st of stations) {
+      if (st.done) continue;
+      if (st.skillCheck && (st.skillCheck.active || st.skillCheck.feedbackTimer > 0)) continue;
+      const dist = Math.abs(player.x - st.x);
+      if (dist < 110) {
+        consider({
+          x: st.x,
+          y: getGroundY(st.x) - st.h - 20,
+          key: isTouchDevice ? "HACK" : "E",
+          label: "ВЗЛОМ",
+          accent: "#6ec6ca",
+          dist,
+          prio: 0,
+        });
+      }
+    }
+  }
+
+  // 2) Настенные электрощитки камер наблюдения
+  if (securityCameras && !escapeMode) {
+    const hasPanelSprite = isReady("controlPanel");
+    for (const cam of securityCameras) {
+      if (cam.disabledTimer > 0) continue;
+      const dist = Math.abs(player.x - cam.panelX);
+      if (dist < 82) {
+        const panelY = getGroundY(cam.panelX) - 105;
+        const hudTop = panelY - (hasPanelSprite ? 48 : 29);
+        consider({
+          x: cam.panelX,
+          y: hudTop - 10,
+          key: isTouchDevice ? "HACK" : "E",
+          label: "ЩИТОК",
+          accent: "#d89b3c",
+          dist,
+          prio: 0,
+        });
+      }
+    }
+  }
+
+  // 3) Тепловые клапаны Зала Ядра (SECTOR 11)
+  if (isCoreOverloadActive() && coreOverload && coreOverload.valves) {
+    const hasPanelSprite = isReady("controlPanel");
+    for (const v of coreOverload.valves) {
+      if (v.purged) continue;
+      const dist = Math.abs(player.x - v.x);
+      if (dist < 96) {
+        const vGy = getGroundY(v.x);
+        consider({
+          x: v.x,
+          y: hasPanelSprite ? vGy - 184 : vGy - 144,
+          key: isTouchDevice ? "HACK" : "E",
+          label: "КЛАПАН",
+          accent: "#d89b3c",
+          dist,
+          prio: 0,
+        });
+      }
+    }
+  }
+
+  // 4) Напольные люки кабельных туннелей
+  if (tunnels) {
+    for (const t of tunnels) {
+      const tGy = getGroundY((t.entryX + t.exitX) * 0.5);
+      for (const hx of [t.entryX, t.exitX]) {
+        const dist = Math.abs(player.x - hx);
+        if (dist <= 48) {
+          consider(
+            escapeMode
+              ? {
+                  x: hx,
+                  y: tGy - 44,
+                  key: "",
+                  label: "ЛЮК ЗАБЛОКИРОВАН",
+                  accent: "#d94848",
+                  dist,
+                  prio: 1,
+                }
+              : {
+                  x: hx,
+                  y: tGy - 44,
+                  key: isTouchDevice ? "HIDE" : "S",
+                  label: "ЛЮК",
+                  accent: "#6ec6ca",
+                  dist,
+                  prio: 0,
+                }
+          );
+        }
+      }
+    }
+  }
+
+  // 5) Контейнеры-укрытия (в стелс-фазе, когда игрок ещё не в укрытии)
+  if (crates && !escapeMode && !isCoreOverloadActive() && !player.concealed && !player.hiding) {
+    for (const c of crates) {
+      const dist = Math.abs(player.x - c.x);
+      if (dist <= 92) {
+        consider({
+          x: c.x,
+          y: getGroundY(c.x) - c.h - 6,
+          key: isTouchDevice ? "HIDE" : "S",
+          label: "УКРЫТИЕ",
+          accent: "#6ec6ca",
+          dist,
+          prio: 2,
+        });
+      }
+    }
+  }
+
+  // 6) Эвакуационный шлюз
+  if (door) {
+    const dist = Math.abs(player.x - door.x);
+    if (dist <= 115) {
+      const doorGy = getGroundY(door.x);
+      const doneCount = stations ? stations.filter((s) => s.done).length : 0;
+      consider(
+        door.open
+          ? {
+              x: door.x,
+              y: doorGy - door.h - 14,
+              key: "→",
+              label: "ВЫХОД",
+              accent: "#69c98a",
+              dist,
+              prio: 1,
+            }
+          : {
+              x: door.x,
+              y: doorGy - door.h - 14,
+              key: "",
+              label: `ШЛЮЗ ${doneCount}/${stations ? stations.length : 0}`,
+              accent: "#8fa4b0",
+              dist,
+              prio: 2,
+            }
+      );
+    }
+  }
+
+  if (best) {
+    drawDiegeticPrompt(best.x, best.y, best.key, best.label, best.accent);
+  }
 }
 
 function drawStations(glActive) {
@@ -6517,21 +6761,6 @@ function drawStations(glActive) {
         ctx.fillRect(cx - 2, by - 2, 4, barH + 4);
       }
       ctx.restore();
-    } else if (!st.done && gameState === "playing") {
-      // Диегетическая подсказка над станциями (в SECTOR 11 — подсказка о снятии лазерного барьера)
-      const unlocksGate = laserGates.some((lg) => lg.active && lg.linkedStationIndex === sIdx);
-      if (unlocksGate && dist < 240) {
-        drawDiegeticHint(
-          st.x,
-          stGy - drawH - 22,
-          isTouchDevice ? "[HACK] ВЗЛОМ ОТКЛЮЧАЕТ БАРЬЕР" : "[E] ВЗЛОМ ОТКЛЮЧАЕТ БАРЬЕР",
-          "#ff5ca8"
-        );
-      } else if (dist < 110) {
-        drawDiegeticHint(st.x, stGy - drawH - 22, isTouchDevice ? `[HACK] ${st.id}` : `[E] ${st.id}`, "#5ceaea");
-      } else if (sIdx === 0 && dist < 240) {
-        drawDiegeticHint(st.x, stGy - drawH - 22, isTouchDevice ? "[HACK] ВЗЛОМ" : "[E] ВЗЛОМ", "#5ceaea");
-      }
     }
 
     if (st.progress > 0 && !st.done) {
@@ -6642,15 +6871,6 @@ function drawDoor(glActive) {
         ctx.fillStyle = isOff ? "#ff6868" : "#7ef4f4";
         ctx.fillText(isOff ? "PWR CUT" : (wp.label || "CTRL"), tx, ty - panelSize * 0.5 - 6);
       }
-
-      if (wp.stateMode === "door" && gameState === "playing" && Math.abs(player.x - tx) < 135) {
-        if (door.open) {
-          drawDiegeticHint(tx, ty - panelSize * 0.5 - 20, "ШЛЮЗ РАЗБЛОКИРОВАН →", "#4ade4a");
-        } else {
-          const doneCount = stations.filter((s) => s.done).length;
-          drawDiegeticHint(tx, ty - panelSize * 0.5 - 20, `ШЛЮЗ ЗАКРЫТ [${doneCount}/${stations.length}]`, "#5ceaea");
-        }
-      }
       ctx.restore();
     }
   }
@@ -6677,11 +6897,6 @@ function drawCrates(glActive) {
       ctx.fillRect(c.x - c.w / 2 + 10, cGy - c.h + 12, c.w - 20, 18);
       ctx.fillStyle = "#d4a72c";
       ctx.fillRect(c.x - c.w / 2 + 12, cGy - 26, c.w - 24, 10);
-    }
-
-    // Диегетическая подсказка над первым контейнером при приближении игрока (в стелс-фазе)
-    if (cIdx === 0 && gameState === "playing" && !escapeMode && !player.concealed && Math.abs(player.x - c.x) < 210) {
-      drawDiegeticHint(c.x, cGy - 140, isTouchDevice ? "[HIDE] УКРЫТИЕ" : "[S] УКРЫТИЕ", "#5ceaea");
     }
   }
 }
@@ -6750,15 +6965,6 @@ function drawPlayer(glActive) {
     ctx.fillRect(player.x - 32, pGy - drawH - 22, 64, 7);
     ctx.fillStyle = "#e62e2e";
     ctx.fillRect(player.x - 32, pGy - drawH - 22, 64 * player.alert, 7);
-  }
-
-  // Предупреждение о неэффективности укрытий при термоскане в EMERGENCY ESCAPE
-  if (escapeMode && thermalWarnTimer > 0 && gameState === "playing") {
-    drawDiegeticHint(player.x, pGy - drawH - 42, "УКРЫТИЕ НЕЭФФЕКТИВНО // ТЕРМОСКАН", "#ff3b3b");
-  } else if (!escapeMode && player.inSteam && gameState === "playing" && player.alert <= 0.02) {
-    drawDiegeticHint(player.x, pGy - drawH - 34, "СКРЫТ В ПАРУ", "#7ef4f4");
-  } else if (!escapeMode && player.inDarkness && gameState === "playing" && player.alert <= 0.02) {
-    drawDiegeticHint(player.x, pGy - drawH - 34, "СКРЫТ В ТЕМНОТЕ", "#93c5fd");
   }
 }
 
@@ -6850,20 +7056,9 @@ function drawDrones(glActive) {
       }
     }
 
-    // Индикатор реакции дрона на радио-приманку [Q] или шум ускорения [Shift]
+    // Компактный маркер реакции дрона на радио-приманку [Q] или шум
     if (d.alertMarkerTimer > 0 && gameState === "playing") {
-      drawDiegeticHint(d.x, d.y + hover - 78, d.alertMarkerText, d.alertMarkerColor || "#f0c24b");
-    } else if (
-      currentLevelIndex === 0 &&
-      dIdx === 0 &&
-      !pingUsedInSector &&
-      !escapeMode &&
-      gameState === "playing" &&
-      player.x > 240 &&
-      player.x < 840
-    ) {
-      // Диегетическая подсказка в начале SECTOR 09 при приближении к первому дрону
-      drawDiegeticHint(d.x, d.y + hover - 76, isTouchDevice ? "[PING] ОТВЛЕЧЬ ДРОНА" : "[Q] ОТВЛЕЧЬ ДРОНА", "#5ceaea");
+      drawDroneStatusTag(d.x, d.y + hover - 72, d.alertMarkerText, d.alertMarkerColor || "#d89b3c");
     }
 
     if (!glActive) {
@@ -7059,17 +7254,6 @@ function drawNoisyGrates() {
     ctx.fillRect(left + 2, topY, g.width - 4, 2.2);
 
     ctx.restore();
-
-    // Диегетическая подсказка в SECTOR 10 при первом приближении к гремящей решётке
-    if (
-      currentLevelIndex === 1 &&
-      gIdx === 0 &&
-      gameState === "playing" &&
-      !escapeMode &&
-      Math.abs(player.x - g.x) < 250
-    ) {
-      drawDiegeticHint(g.x, gGy - 52, "РЕШЁТКА — ШУМ ПРИ ДВИЖЕНИИ", "#f0c24b");
-    }
   }
 }
 
@@ -7165,18 +7349,6 @@ function drawSteamValves() {
     }
 
     ctx.restore();
-
-    // Диегетическая подсказка в SECTOR 10 при первом приближении к паровому клапану
-    if (
-      currentLevelIndex === 1 &&
-      vIdx === 0 &&
-      gameState === "playing" &&
-      !escapeMode &&
-      !player.inSteam &&
-      Math.abs(player.x - sv.x) < 260
-    ) {
-      drawDiegeticHint(sv.x, svGy - 175, "ПАР — ВРЕМЕННОЕ УКРЫТИЕ", "#7ef4f4");
-    }
   }
 }
 
@@ -7249,15 +7421,6 @@ function drawLaserGates() {
     }
 
     ctx.restore();
-
-    // Диегетические сообщения над заслонкой
-    if (lg.deactMsgTimer > 0 && gameState === "playing") {
-      drawDiegeticHint(lg.x, lgGy - 220, "БАРЬЕР ДЕАКТИВИРОВАН", "#4ade4a");
-    } else if (lg.active && gameState === "playing" && Math.abs(player.x - lg.x) < 220) {
-      const st = stations[lg.linkedStationIndex];
-      const label = st ? `БАРЬЕР // ВЗЛОМАЙТЕ ${st.id}` : "БАРЬЕР АКТИВЕН";
-      drawDiegeticHint(lg.x, lgGy - 220, label, lg.color);
-    }
   }
 }
 
@@ -7361,30 +7524,6 @@ function drawTunnels() {
       // Центральная риска / ручка затвора
       ctx.fillStyle = "#0b1015";
       ctx.fillRect(hx - 14, tGy - 2, 28, 6);
-
-      // Диегетические подсказки над люками
-      if (gameState === "playing") {
-        const dist = Math.abs(player.x - hx);
-        if (!player.inTunnel && dist <= 48) {
-          if (escapeMode) {
-            drawDiegeticHint(hx, tGy - 46, "ЛЮКИ ЗАБЛОКИРОВАНЫ", "#ff3838");
-          } else {
-            drawDiegeticHint(
-              hx,
-              tGy - 46,
-              isTouchDevice ? "[HIDE] В ЛЮК" : "[S] СПУСТИТЬСЯ В ЛЮК",
-              "#5ceaea"
-            );
-          }
-        } else if (playerInThis && dist <= 46) {
-          drawDiegeticHint(
-            hx,
-            tGy - 46,
-            isTouchDevice ? "[EXIT] ВЫЙТИ ИЗ ЛЮКА" : "[W] / [E] ВЫЙТИ ИЗ ЛЮКА",
-            "#5ceaea"
-          );
-        }
-      }
     }
 
     ctx.restore();
@@ -7558,20 +7697,8 @@ function drawSecurityCameras(glActive) {
     if (isOff) {
       ctx.textAlign = "center";
       ctx.font = "bold 11px Consolas, monospace";
-      ctx.fillStyle = "#5ceaea";
+      ctx.fillStyle = "#6ec6ca";
       ctx.fillText(`OFF ${Math.ceil(cam.disabledTimer)}s`, cam.panelX, hudTop);
-    } else if (
-      gameState === "playing" &&
-      !escapeMode &&
-      !player.inTunnel &&
-      Math.abs(player.x - cam.panelX) < 120
-    ) {
-      drawDiegeticHint(
-        cam.panelX,
-        hudTop - 10,
-        isTouchDevice ? "[HACK] ОБЕСТОЧИТЬ КАМЕРУ" : "[E] ОБЕСТОЧИТЬ КАМЕРУ",
-        "#f0c24b"
-      );
     }
 
     // 3) Конус обзора камеры (2D raycast-обрезка по контейнерам в стелс-фазе)
@@ -7767,7 +7894,6 @@ function drawCoreArena(glActive) {
     }
 
     const barY = hasPanelSprite ? vGy - 174 : vGy - 134;
-    const hintY = hasPanelSprite ? vGy - 186 : vGy - 146;
 
     // Прогресс-бар сброса давления (~1.2 сек)
     if (v.progress > 0 && !v.purged) {
@@ -7775,16 +7901,6 @@ function drawCoreArena(glActive) {
       ctx.fillRect(v.x - 38, barY, 76, 8);
       ctx.fillStyle = "#5ceaea";
       ctx.fillRect(v.x - 38, barY, 76 * v.progress, 8);
-    }
-
-    // Диегетическая подсказка на активных клапанах
-    if (isActive && !v.purged && gameState === "playing" && Math.abs(player.x - v.x) < 135) {
-      drawDiegeticHint(
-        v.x,
-        hintY,
-        isTouchDevice ? `[HACK] СБРОС ${v.id}` : `[E] СБРОС ${v.id}`,
-        "#ff9b3d"
-      );
     }
   }
 
@@ -8178,6 +8294,7 @@ function loop(ts) {
     drawCrates(glActive);
     drawCoreArenaForeground();
     drawDrones(glActive);
+    drawUnifiedContextPrompt();
     drawRadioWaves();
     drawParticles();
     drawFloatingPopups();

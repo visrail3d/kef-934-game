@@ -69,12 +69,12 @@ body {
 
 .frame {
   position: relative;
-  width: min(100%, 1120px, calc((100vh - 64px) * 2), calc((100dvh - 64px) * 2));
+  width: min(100%, 1280px, calc((100vh - 12px) * 2), calc((100dvh - 12px) * 2));
   max-width: 100%;
   box-sizing: border-box;
-  border: 1px solid #26323c;
-  background: #0c1014;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(190, 212, 222, 0.10);
+  background: #070a0d;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -87,58 +87,58 @@ body {
   }
 }
 
-.hud {
+/* --- Минималистичный угловой тактический HUD (матовый тёмный сланец, без внешнего свечения) --- */
+.tactical-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 10px 14px;
-  padding: 8px 14px;
-  background: #10151a;
-  border-bottom: 1px solid #26323c;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  flex-wrap: wrap;
-}
-
-.hud-left, .hud-right {
-  display: flex;
+  align-items: flex-start;
   gap: 10px;
+  padding: 12px 14px 0;
+  pointer-events: none;
+}
+
+.hud-plate {
+  background: rgba(8, 11, 14, 0.55);
+  border: 1px solid rgba(190, 212, 222, 0.14);
+  backdrop-filter: blur(4px);
+}
+
+.hud-corner-left {
+  display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.tag {
-  color: #5ceaea;
-  font-weight: bold;
-}
-
-/* Индикатор целостности корпуса SV-09 (4 сегмента по 25 HP + lag-бар урона) */
-.hp-hud {
+.hud-unit-plate {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 7px;
-  background: rgba(12, 20, 26, 0.92);
-  border: 1px solid #2b4452;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  gap: 9px;
+  height: 30px;
+  padding: 0 11px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.hp-label {
+.unit-id {
   font-size: 11px;
   font-weight: bold;
-  letter-spacing: 0.06em;
-  color: #5ceaea;
-  min-width: 54px;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  color: rgba(214, 226, 232, 0.88);
   white-space: nowrap;
 }
 
-.hp-track {
+/* Косая сегментированная шкала HP (skewX(-18deg)) */
+.hp-skew-track {
   position: relative;
-  width: 76px;
-  height: 10px;
-  background: #080d12;
-  border: 1px solid #243642;
+  width: 92px;
+  height: 9px;
+  background: rgba(18, 24, 30, 0.85);
+  border: 1px solid rgba(190, 212, 222, 0.16);
+  transform: skewX(-18deg);
   overflow: hidden;
 }
 
@@ -148,8 +148,7 @@ body {
   left: 0;
   bottom: 0;
   width: 100%;
-  background: linear-gradient(90deg, #ffae42, #fff2d6);
-  opacity: 0.9;
+  background: rgba(216, 174, 108, 0.58);
 }
 
 .hp-fill {
@@ -158,181 +157,280 @@ body {
   left: 0;
   bottom: 0;
   width: 100%;
-  background: linear-gradient(90deg, #2cb8c8, #5ceaea);
-  box-shadow: 0 0 8px rgba(92, 234, 234, 0.45);
-  transition: background 0.18s ease;
+  background: #6ec6ca;
+  transition: background-color 0.18s ease;
 }
 
 .hp-segments {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   pointer-events: none;
 }
 
 .hp-segments span {
-  border-right: 1.5px solid rgba(7, 11, 15, 0.9);
+  border-right: 2px solid rgba(8, 11, 14, 0.92);
 }
 
 .hp-segments span:last-child {
   border-right: none;
 }
 
-.hp-hud.hp-warn {
-  border-color: #7d6224;
-  background: rgba(30, 22, 10, 0.92);
-}
-
-.hp-hud.hp-warn .hp-label {
-  color: #f0c24b;
-}
-
-.hp-hud.hp-warn .hp-fill {
-  background: linear-gradient(90deg, #d48a20, #f4c65d);
-  box-shadow: 0 0 8px rgba(240, 194, 75, 0.45);
-}
-
-.hp-hud.hp-crit {
-  border-color: #c82a36;
-  background: rgba(38, 10, 14, 0.95);
-  animation: hp-crit-pulse 0.65s ease-in-out infinite alternate;
-}
-
-.hp-hud.hp-crit .hp-label {
-  color: #ff4452;
-}
-
-.hp-hud.hp-crit .hp-fill {
-  background: linear-gradient(90deg, #c81c28, #ff3848);
-  box-shadow: 0 0 10px rgba(255, 56, 72, 0.7);
-}
-
-@keyframes hp-crit-pulse {
-  from { box-shadow: 0 0 4px rgba(255, 42, 56, 0.25); }
-  to { box-shadow: 0 0 14px rgba(255, 42, 56, 0.72); }
-}
-
-.sector-badge {
-  padding: 2px 7px;
-  background: rgba(20, 32, 42, 0.92);
-  border: 1px solid #30495a;
-  color: #8fe8f2;
+.hp-val {
+  font-size: 10px;
   font-weight: bold;
-  font-size: 11px;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.06em;
+  color: rgba(186, 204, 212, 0.74);
+  min-width: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.sector-badge.sector-amber {
-  color: #f4c65d;
-  border-color: #7d6224;
-  background: rgba(34, 26, 12, 0.92);
+.hud-unit-plate.hp-warn {
+  border-color: rgba(216, 155, 60, 0.36);
 }
 
-.sector-badge.sector-violet {
-  color: #d896ff;
-  border-color: #6f3b8f;
-  background: rgba(28, 14, 38, 0.92);
+.hud-unit-plate.hp-warn .hp-fill {
+  background: #d89b3c;
 }
 
-.data-badge {
-  padding: 2px 7px;
-  background: rgba(18, 28, 34, 0.92);
-  border: 1px solid #35525e;
-  color: #ffd966;
-  font-weight: bold;
-  font-size: 11px;
-  letter-spacing: 0.08em;
+.hud-unit-plate.hp-warn .hp-val {
+  color: #ddb268;
 }
 
-.data-badge.all-collected {
-  border-color: #ffd966;
-  color: #fff0a8;
-  background: rgba(46, 38, 16, 0.92);
-  box-shadow: 0 0 10px rgba(255, 217, 102, 0.25);
+.hud-unit-plate.hp-crit {
+  border-color: rgba(217, 72, 72, 0.45);
+  background: rgba(28, 10, 12, 0.64);
 }
 
-.status {
-  color: #4ade4a;
+.hud-unit-plate.hp-crit .hp-fill {
+  background: #d94848;
+  animation: hp-crit-blink 0.75s ease-in-out infinite alternate;
 }
 
-.hud-center {
-  color: #f0c24b;
-  font-weight: bold;
-  transition: color 0.15s ease;
+.hud-unit-plate.hp-crit .hp-val {
+  color: #e47878;
 }
 
-.hud-center.escape-alert {
-  color: #ff3b3b;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-shadow: 0 0 10px rgba(255, 42, 42, 0.75);
-  animation: escape-pulse 0.7s ease-in-out infinite alternate;
-}
-
-@keyframes escape-pulse {
-  from { opacity: 0.75; }
+@keyframes hp-crit-blink {
+  from { opacity: 0.62; }
   to { opacity: 1; }
 }
 
-.hud-right span {
-  color: #7d8e9c;
+/* Круглый SVG-индикатор радио-импульса [Q] */
+.hud-ping-ring {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(8, 11, 14, 0.55);
+  border: 1px solid rgba(190, 212, 222, 0.14);
+  backdrop-filter: blur(4px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.hud-btn {
-  background: #162028;
-  color: #5ceaea;
-  border: 1px solid #2c3d4a;
-  padding: 4px 8px;
+.hud-ping-ring:hover,
+.hud-ping-ring:active {
+  background: rgba(16, 22, 28, 0.76);
+  border-color: rgba(110, 198, 202, 0.36);
+}
+
+.ping-svg {
+  width: 28px;
+  height: 28px;
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.ping-ring-bg {
+  fill: none;
+  stroke: rgba(190, 212, 222, 0.14);
+  stroke-width: 2.2;
+}
+
+.ping-ring-fill {
+  fill: none;
+  stroke: #6ec6ca;
+  stroke-width: 2.2;
+  stroke-linecap: butt;
+  stroke-dasharray: 87.96;
+  stroke-dashoffset: 0;
+  transition: stroke 0.18s ease;
+}
+
+.ping-key {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: inherit;
+  font-size: 10.5px;
+  font-weight: bold;
+  color: #6ec6ca;
+  line-height: 1;
+}
+
+.hud-ping-ring.ping-cd .ping-ring-fill {
+  stroke: rgba(110, 198, 202, 0.48);
+}
+
+.hud-ping-ring.ping-cd .ping-key {
+  color: rgba(164, 180, 190, 0.48);
+}
+
+/* Правый верхний угол: сухая телеметрия в 1 строку + кнопка [ESC] + условный бейдж статуса */
+.hud-corner-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.hud-right-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-telemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 11px;
   font-size: 11px;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-sep {
+  color: rgba(190, 212, 222, 0.22);
+  font-size: 10px;
+}
+
+.tele-sector {
+  color: rgba(212, 224, 230, 0.9);
+  font-weight: bold;
+}
+
+.tele-sector.sector-amber {
+  color: #d8b26a;
+}
+
+.tele-sector.sector-violet {
+  color: #be94d8;
+}
+
+.tele-data {
+  color: rgba(182, 198, 208, 0.78);
+}
+
+.tele-data.all-collected {
+  color: #d8be74;
+}
+
+.tele-obj {
+  color: #6ec6ca;
+  font-weight: bold;
+}
+
+.tele-obj.escape-alert {
+  color: #e06c6c;
+  animation: escape-pulse 0.75s ease-in-out infinite alternate;
+}
+
+@keyframes escape-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.hud-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  background: rgba(8, 11, 14, 0.55);
+  border: 1px solid rgba(190, 212, 222, 0.14);
+  backdrop-filter: blur(4px);
+  color: rgba(196, 212, 220, 0.78);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
   cursor: pointer;
-  touch-action: none;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.hud-btn:hover,
-.hud-btn:active {
-  background: #1d2b36;
-  border-color: #5ceaea;
+.hud-menu-btn:hover,
+.hud-menu-btn:active {
+  background: rgba(18, 24, 30, 0.78);
+  border-color: rgba(190, 212, 222, 0.34);
+  color: #e0ecf2;
 }
 
-.hud-btn.muted {
-  color: #7d8e9c;
-  border-color: #26323c;
-  background: #10151a;
+.hud-menu-btn.paused-active {
+  border-color: rgba(110, 198, 202, 0.45);
+  color: #6ec6ca;
 }
 
-.hud-btn.debug-normal {
-  color: #b5b5ff;
-  border-color: #8080ff;
-  background: #1a1a36;
+.menu-icon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 
-.hud-btn.debug-unlit {
-  color: #f0c24b;
-  border-color: #8f7228;
-  background: #221c10;
+.hud-status-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: rgba(12, 18, 23, 0.74);
+  border: 1px solid rgba(190, 212, 222, 0.18);
+  color: rgba(198, 216, 224, 0.86);
+  backdrop-filter: blur(4px);
 }
 
-.hud-btn.paused-active {
-  color: #f0c24b;
-  border-color: #f0c24b;
-  background: #262010;
+.hud-status-badge.hidden {
+  display: none;
 }
 
-.hud-btn.ping-ready {
-  color: #5ceaea;
-  border-color: rgba(92, 234, 234, 0.55);
-  background: #13232c;
+.hud-status-badge.status-danger {
+  background: rgba(46, 14, 18, 0.78);
+  border-color: rgba(217, 72, 72, 0.42);
+  color: #e27878;
 }
 
-.hud-btn.ping-cd {
-  color: #7d8e9c;
-  border-color: #26323c;
-  background: #10151a;
-  opacity: 0.82;
+.hud-status-badge.status-warn {
+  background: rgba(44, 32, 14, 0.78);
+  border-color: rgba(216, 155, 60, 0.42);
+  color: #d8ae62;
+}
+
+.hud-status-badge.status-stealth {
+  background: rgba(12, 24, 29, 0.74);
+  border-color: rgba(110, 198, 202, 0.30);
+  color: #7ec4c8;
 }
 
 .canvas-stage {
@@ -688,16 +786,192 @@ body.touch-active .terminal-log {
   box-shadow: 0 0 14px rgba(135, 166, 186, 0.35);
 }
 
-.pause-keys {
-  margin: 14px 0 20px;
-}
-
 .nowrap {
   white-space: nowrap;
 }
 
-.pause-card .terminal-title {
-  font-size: clamp(18px, 2.6vw, 30px);
+/* --- Тактическое досье паузы ([ KEF-934 // SYS_CONSOLE ]) --- */
+.pause-overlay {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    rgba(7, 10, 13, 0.90);
+  backdrop-filter: blur(3px);
+}
+
+.dossier-shell {
+  width: min(620px, 94%);
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  padding: 1px;
+  background: rgba(190, 212, 222, 0.18);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+}
+
+.dossier-card {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(190, 212, 222, 0.24) rgba(10, 14, 18, 0.5);
+  background: rgba(10, 14, 18, 0.97);
+  clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+  text-align: left;
+}
+
+.dossier-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(190, 212, 222, 0.14);
+}
+
+.dossier-tag {
+  font-size: 11.5px;
+  font-weight: bold;
+  letter-spacing: 0.16em;
+  color: #6ec6ca;
+  white-space: nowrap;
+}
+
+.dossier-meta {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(176, 194, 204, 0.62);
+  margin-bottom: 0;
+  text-align: right;
+}
+
+.dossier-body {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.dossier-col {
+  padding: 16px 18px;
+}
+
+.dossier-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-right: 1px solid rgba(190, 212, 222, 0.12);
+}
+
+.dossier-section-label {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: rgba(154, 172, 184, 0.56);
+  margin-bottom: 4px;
+}
+
+.dossier-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  background: rgba(16, 22, 27, 0.72);
+  border: 1px solid rgba(190, 212, 222, 0.14);
+  color: #cdd9e0;
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.dossier-btn-primary {
+  background: rgba(24, 44, 50, 0.62);
+  border-color: rgba(110, 198, 202, 0.36);
+  color: #dceef0;
+}
+
+.dossier-btn:hover,
+.dossier-btn:active {
+  background: rgba(28, 44, 52, 0.80);
+  border-color: rgba(110, 198, 202, 0.48);
+  color: #eef6f8;
+}
+
+.dossier-btn-text {
+  white-space: nowrap;
+}
+
+.dossier-btn-val {
+  font-style: normal;
+  color: #6ec6ca;
+  font-weight: bold;
+}
+
+.dossier-btn.muted .dossier-btn-val {
+  color: rgba(154, 170, 180, 0.62);
+}
+
+.dossier-btn.debug-normal .dossier-btn-val {
+  color: #a8aef2;
+}
+
+.dossier-btn.debug-unlit .dossier-btn-val {
+  color: #d8ae62;
+}
+
+.dossier-btn-key {
+  font-size: 9.5px;
+  color: rgba(168, 184, 194, 0.62);
+  letter-spacing: 0.08em;
+  padding: 1px 5px;
+  border: 1px solid rgba(190, 212, 222, 0.14);
+  flex-shrink: 0;
+}
+
+.dossier-key-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.dossier-key-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(190, 212, 222, 0.08);
+  font-size: 11px;
+}
+
+.dossier-key-list li:last-child {
+  border-bottom: none;
+}
+
+.dk-key {
+  color: #6ec6ca;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.dk-desc {
+  color: rgba(188, 202, 210, 0.76);
+  text-align: right;
+  font-size: 10.5px;
 }
 
 .result-stats {
@@ -769,17 +1043,10 @@ body.touch-active .terminal-log {
   .touch-controls {
     display: flex;
   }
-  .key-hint {
-    display: none;
-  }
 }
 
 body.touch-active .touch-controls {
   display: flex;
-}
-
-body.touch-active .key-hint {
-  display: none;
 }
 
 .touch-group {
@@ -880,18 +1147,15 @@ body.touch-active .key-hint {
   to { box-shadow: 0 0 22px rgba(92, 234, 234, 0.95); }
 }
 
-@media (pointer: coarse) {
-  #ping-btn {
-    display: none;
-  }
-}
-
-body.touch-active #ping-btn {
-  display: none;
-}
-
 /* В вертикальном режиме (portrait) выносим панель кнопок ПОД канвас в свободное тёмное пространство */
 @media (orientation: portrait) {
+  .pause-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    padding: 16px;
+  }
+
   .touch-controls {
     position: static;
     width: 100%;
@@ -926,10 +1190,6 @@ body.touch-active #ping-btn {
 
 /* Компактная адаптация модальных окон и HUD на узких и низких экранах (телефоны portrait & landscape) */
 @media (max-width: 768px), (max-height: 520px) {
-  .key-hint {
-    display: none;
-  }
-
   #title-overlay .terminal-keys {
     display: none;
   }
@@ -1013,80 +1273,158 @@ body.touch-active #ping-btn {
     font-size: 18px;
   }
 
-  .hud {
-    padding: 4px 8px;
-    font-size: 10px;
-    gap: 4px 8px;
+  .tactical-hud {
+    padding: 6px 8px 0;
+    gap: 6px;
   }
 
-  .hud-left, .hud-right {
+  .hud-corner-left {
     gap: 5px;
   }
 
-  .hp-hud {
-    padding: 2px 5px;
+  .hud-unit-plate {
+    height: 25px;
+    padding: 0 7px;
+    gap: 6px;
+  }
+
+  .unit-id {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .hp-skew-track {
+    width: 58px;
+    height: 7px;
+  }
+
+  .hp-val {
+    font-size: 9px;
+    min-width: 20px;
+  }
+
+  .hud-ping-ring {
+    width: 26px;
+    height: 26px;
+  }
+
+  .ping-svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .ping-key {
+    font-size: 9px;
+  }
+
+  .hud-right-row {
     gap: 4px;
   }
 
-  .hp-label {
-    font-size: 9.5px;
-    min-width: 42px;
-  }
-
-  .hp-track {
-    width: 54px;
-    height: 8px;
-  }
-
-  .hud-btn {
-    padding: 3px 6px;
+  .hud-telemetry {
+    height: 25px;
+    padding: 0 7px;
+    gap: 5px;
     font-size: 9.5px;
     letter-spacing: 0.04em;
   }
+
+  .hud-menu-btn {
+    height: 25px;
+    min-width: 26px;
+    padding: 0 6px;
+  }
+
+  .hud-menu-btn .menu-key {
+    display: none;
+  }
+
+  .hud-status-badge {
+    height: 19px;
+    padding: 0 6px;
+    font-size: 8.5px;
+    letter-spacing: 0.09em;
+  }
+
+  .dossier-header {
+    padding: 9px 12px;
+  }
+
+  .dossier-tag {
+    font-size: 10px;
+  }
+
+  .dossier-meta {
+    font-size: 8.5px;
+  }
+
+  .dossier-col {
+    padding: 10px 12px;
+  }
+
+  .dossier-actions {
+    gap: 5px;
+  }
+
+  .dossier-btn {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .dossier-btn-key {
+    font-size: 8.5px;
+  }
+
+  .dossier-key-list li {
+    padding: 4px 0;
+    font-size: 9.5px;
+  }
+
+  .dk-desc {
+    font-size: 9px;
+  }
 }
 
-/* Ультра-компактный однострочный HUD и кнопки в мобильном landscape (max-height <= 520px) */
+@media (max-width: 520px) {
+  .dossier-body {
+    grid-template-columns: 1fr;
+  }
+
+  .dossier-actions {
+    border-right: none;
+    border-bottom: 1px solid rgba(190, 212, 222, 0.12);
+  }
+
+  .dossier-key-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+  }
+
+  .dossier-key-list li {
+    border-bottom: none;
+    padding: 2.5px 0;
+  }
+
+  .hud-telemetry {
+    font-size: 8.5px;
+    gap: 4px;
+    padding: 0 5px;
+  }
+
+  .hp-val {
+    display: none;
+  }
+}
+
+/* Ультра-компактный HUD и кнопки в мобильном landscape (max-height <= 520px) */
 @media (orientation: landscape) and (max-height: 520px) {
   body {
     padding: 2px max(4px, env(safe-area-inset-right)) 2px max(4px, env(safe-area-inset-left));
   }
 
   .frame {
-    width: min(100%, calc((100vh - 36px) * 2), calc((100dvh - 36px) * 2));
-  }
-
-  .hud {
-    flex-wrap: nowrap;
-    padding: 3px 6px;
-    gap: 6px;
-    font-size: 9.5px;
-  }
-
-  .hud-left, .hud-right {
-    flex-wrap: nowrap;
-    gap: 4px;
-  }
-
-  .hud-left .tag,
-  .hud-left .status {
-    display: none;
-  }
-
-  .hud-center {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 9.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
-  }
-
-  .sector-badge,
-  .data-badge {
-    padding: 1px 5px;
-    font-size: 9px;
-    white-space: nowrap;
+    width: min(100%, calc((100vh - 6px) * 2), calc((100dvh - 6px) * 2));
   }
 
   .touch-controls {
