@@ -50,6 +50,7 @@
 
     uniform sampler2D u_diffuse;
     uniform sampler2D u_normal;
+    uniform vec2 u_resolution;
 
     uniform float u_flipX;
     uniform float u_rotation;
@@ -61,6 +62,11 @@
     uniform float u_alpha;
     uniform int u_debugMode; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
     uniform int u_isBackgroundWall; // 1 = background wall receiving 2.5D projected shadows, 0 = other sprites
+    uniform float u_rimStrength;
+    uniform vec3 u_rimColor;
+    uniform vec3 u_hazeColor;
+    uniform float u_hazeAmount;
+    uniform float u_bgContrast;
 
     uniform int u_lightCount;
     uniform vec4 u_lightPosRad[MAX_LIGHTS];   // xy: screen pos, z: depth Z, w: radius
@@ -101,10 +107,11 @@
         return;
       }
 
-      // Mode 0: LIT 2.5D (Ambient + Lambert Diffuse + Blinn-Phong Specular + Emissive Pass)
+      // Mode 0: LIT 2.5D (Chiaroscuro Ambient + Lambert Diffuse + Blinn-Phong Specular + Rim + Depth Haze + Emissive)
       vec3 V = vec3(0.0, 0.0, 1.0);
       vec3 totalDiffuse = u_ambient;
       vec3 totalSpec = vec3(0.0);
+      vec3 totalRimLight = vec3(0.0);
 
       for (int i = 0; i < MAX_LIGHTS; i++) {
         if (i >= u_lightCount) break;
@@ -158,16 +165,16 @@
             float occ = 1.0 - smoothstep(-penumbra * 0.30, penumbra * 0.85, sDist);
             maxOcc = max(maxOcc, occ);
           }
-          // Weaken this light's contribution by ~74% inside shadow (leaving other lights intact)
-          shadowFactor = 1.0 - maxOcc * 0.74;
+          // Weaken this light's contribution by ~80% inside shadow for deeper chiaroscuro contrast
+          shadowFactor = 1.0 - maxOcc * 0.80;
         }
 
         vec3 L = normalize(vec3(dx, dy, dz));
 
-        // Soft industrial Lambert with tiny wrap to preserve dark bevel readability
+        // Crisp industrial Lambert with tight wrap to preserve dark sculptural bevels
         float ndl = max(dot(N, L), 0.0);
-        float wrapDiff = max((dot(N, L) + 0.10) / 1.10, 0.0);
-        float diffTerm = mix(ndl, wrapDiff, 0.28);
+        float wrapDiff = max((dot(N, L) + 0.08) / 1.08, 0.0);
+        float diffTerm = mix(ndl, wrapDiff, 0.24);
 
         vec3 lightRGB = colInt.rgb * colInt.a * atten * shadowFactor;
         totalDiffuse += lightRGB * diffTerm;
@@ -177,6 +184,13 @@
           vec3 H = normalize(L + V);
           float specPow = pow(max(dot(N, H), 0.0), u_shininess);
           totalSpec += lightRGB * specPow * u_specStrength;
+        }
+
+        // Grazing light accumulation for foreground rim separation
+        if (u_rimStrength > 0.001) {
+          vec3 edgeN = normalize(vec3(N.x, N.y, 0.22));
+          float sideCatch = smoothstep(-0.10, 0.88, dot(edgeN, L));
+          totalRimLight += lightRGB * sideCatch;
         }
       }
 
@@ -193,15 +207,38 @@
       float luma = dot(diff.rgb, vec3(0.299, 0.587, 0.114));
       vec3 specColor = totalSpec * mix(vec3(0.76, 0.89, 0.97), diff.rgb + 0.35, 0.45) * (0.45 + 0.55 * smoothstep(0.05, 0.45, luma));
 
-      vec3 lit = diff.rgb * totalDiffuse + specColor;
+      // Chiaroscuro rim highlight (separates SV-09, drones, crates & stations cleanly from dark back wall)
+      vec3 rimColorOut = vec3(0.0);
+      if (u_rimStrength > 0.001) {
+        float grazing = pow(clamp(1.0 - max(N.z, 0.0), 0.0, 1.0), 1.85);
+        float topBias = smoothstep(-0.25, 0.78, N.y) * 0.68 + 0.32;
+        vec3 baseRim = u_rimColor * (0.34 + 0.66 * topBias);
+        vec3 dynRim = totalRimLight * 0.52;
+        float rimLumaWeight = 0.55 + 0.45 * smoothstep(0.04, 0.55, luma);
+        rimColorOut = (baseRim + dynRim) * grazing * u_rimStrength * rimLumaWeight;
+      }
 
-      // Guarantee emissive elements keep >= 92-100%+ of base brightness even in deep ambient shadow
+      vec3 lit = diff.rgb * totalDiffuse + specColor + rimColorOut;
+
+      // Subtle contrast dampening & atmospheric depth haze on background wall plane
+      if (u_bgContrast < 0.999) {
+        float bgLuma = dot(lit, vec3(0.299, 0.587, 0.114));
+        vec3 muted = mix(vec3(bgLuma), lit, 0.86);
+        lit = mix(vec3(0.032, 0.043, 0.055), muted, u_bgContrast);
+      }
+      if (u_hazeAmount > 0.001) {
+        float vFrac = clamp(v_screenPos.y / max(1.0, u_resolution.y), 0.0, 1.0);
+        float hazeFactor = clamp(u_hazeAmount * (0.58 + 0.42 * vFrac), 0.0, 0.65);
+        lit = mix(lit, u_hazeColor, hazeFactor);
+      }
+
+      // Guarantee emissive elements keep >= 95-100%+ of base brightness even in deep ambient shadow
       float eFactor = clamp(emissiveMask * u_emissiveBoost, 0.0, 1.0);
       vec3 selfLit = diff.rgb * max(0.95, u_emissiveBoost);
       vec3 finalRGB = mix(lit, max(lit, selfLit), eFactor);
 
       // Gentle pre-FBO shoulder so specular + emissive peaks stay clean in 8-bit FBO
-      finalRGB = finalRGB / (1.0 + finalRGB * 0.10);
+      finalRGB = finalRGB / (1.0 + finalRGB * 0.09);
 
       gl_FragColor = vec4(finalRGB, outAlpha);
     }
@@ -288,9 +325,9 @@
 
       vec3 col = baseCol + bloom * (0.36 + 0.12 * u_alertIntensity);
 
-      // 3) Subtle ACES-like filmic tonemapping to keep flashes & highlights sculptural without flat white clipping
-      vec3 mapped = acesFilm(col * 1.16);
-      col = mix(col, mapped, 0.62);
+      // 3) Subtle ACES-like filmic tonemapping to keep chiaroscuro shadows dense & highlights sculptural
+      vec3 mapped = acesFilm(col * 1.18);
+      col = mix(col, mapped, 0.68);
 
       // 4) Fine animated cinema Film Grain (~0.028 intensity)
       float grain = hashGrain(gl_FragCoord.xy + fract(u_time * 19.7) * 251.3) - 0.5;
@@ -445,7 +482,9 @@
 
       this.debugMode = 0; // 0 = LIT 2.5D, 1 = NORMAL BUFFER, 2 = UNLIT
       this.ambientTint = [1.0, 1.0, 1.0];
-      this.clearRGB = [0.035, 0.047, 0.062];
+      this.clearRGB = [0.027, 0.039, 0.051];
+      this.rimColor = [0.46, 0.78, 0.92];
+      this.hazeColor = [0.042, 0.064, 0.084];
 
       this.posRadArr = new Float32Array(MAX_LIGHTS * 4);
       this.colIntArr = new Float32Array(MAX_LIGHTS * 4);
@@ -507,6 +546,7 @@
           "u_alpha", "u_debugMode", "u_isBackgroundWall", "u_lightCount",
           "u_lightPosRad", "u_lightColorInt", "u_lightSpot",
           "u_casterCount", "u_shadowCasters",
+          "u_rimStrength", "u_rimColor", "u_hazeColor", "u_hazeAmount", "u_bgContrast",
         ];
         for (const name of uNames) {
           this.uniforms[name] = gl.getUniformLocation(prog, name);
@@ -649,12 +689,18 @@
       this.debugMode = ((mode % 3) + 3) % 3;
     }
 
-    setSectorPalette(ambientTint, clearRGB) {
+    setSectorPalette(ambientTint, clearRGB, rimColor, hazeColor) {
       if (ambientTint && ambientTint.length === 3) {
         this.ambientTint = [ambientTint[0], ambientTint[1], ambientTint[2]];
       }
       if (clearRGB && clearRGB.length === 3) {
         this.clearRGB = [clearRGB[0], clearRGB[1], clearRGB[2]];
+      }
+      if (rimColor && rimColor.length === 3) {
+        this.rimColor = [rimColor[0], rimColor[1], rimColor[2]];
+      }
+      if (hazeColor && hazeColor.length === 3) {
+        this.hazeColor = [hazeColor[0], hazeColor[1], hazeColor[2]];
       }
     }
 
@@ -784,6 +830,9 @@
         gl.uniform1f(this.uniforms.u_rotation, 0.0);
         gl.uniform1f(this.uniforms.u_layerZ, -100.0);
         gl.uniform1f(this.uniforms.u_alpha, 1.0);
+        gl.uniform1f(this.uniforms.u_rimStrength, 0.0);
+        gl.uniform1f(this.uniforms.u_hazeAmount, 0.0);
+        gl.uniform1f(this.uniforms.u_bgContrast, 1.0);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         gl.uniform1i(this.uniforms.u_debugMode, this.debugMode);
@@ -814,6 +863,11 @@
         ? opts.emissiveBoost
         : (opts.emissiveKeep !== undefined ? opts.emissiveKeep : 1.0);
       const alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
+      const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : 0.0;
+      const rimColor = opts.rimColor || this.rimColor;
+      const hazeColor = opts.hazeColor || this.hazeColor;
+      const hazeAmount = opts.hazeAmount !== undefined ? opts.hazeAmount : 0.0;
+      const bgContrast = opts.bgContrast !== undefined ? opts.bgContrast : 1.0;
 
       // Optional horizontal sprite-sheet UV sub-rect with half-texel inset to prevent neighbor bleed
       const frameCount = opts.frameCount && opts.frameCount > 1 ? Math.floor(opts.frameCount) : 1;
@@ -857,6 +911,11 @@
       gl.uniform1f(this.uniforms.u_emissiveBoost, emissiveBoost);
       gl.uniform1f(this.uniforms.u_alpha, alpha);
       gl.uniform1i(this.uniforms.u_isBackgroundWall, opts.isBackgroundWall ? 1 : 0);
+      gl.uniform1f(this.uniforms.u_rimStrength, rimStrength);
+      gl.uniform3f(this.uniforms.u_rimColor, rimColor[0], rimColor[1], rimColor[2]);
+      gl.uniform3f(this.uniforms.u_hazeColor, hazeColor[0], hazeColor[1], hazeColor[2]);
+      gl.uniform1f(this.uniforms.u_hazeAmount, hazeAmount);
+      gl.uniform1f(this.uniforms.u_bgContrast, bgContrast);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       return true;

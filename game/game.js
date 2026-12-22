@@ -123,16 +123,32 @@ const LEVELS = [
       { x: 3440, y: 140 },
       { x: 4680, y: 140 },
     ],
-    lampColor: [0.42, 0.88, 0.98],
-    lampConeRGB: "110, 210, 225",
-    dustRGB: "175, 232, 240",
-    lampTubeTint: null,
-    ambientTint: [1.0, 1.0, 1.0],
-    clearRGB: [0.035, 0.047, 0.062],
-    farSkyMid: "#0b1620",
-    farSkyLow: "#122330",
-    farRimRGB: "92, 175, 200",
-    farFogRGB: "18, 36, 48",
+    lightingTheme: "cold_workshop",
+    lampColor: [0.64, 0.92, 0.99],
+    lampConeRGB: "152, 228, 244",
+    dustRGB: "188, 236, 246",
+    lampTubeTint: "rgba(182, 238, 250, 0.54)",
+    ambientTint: [0.82, 0.94, 1.08],
+    clearRGB: [0.027, 0.039, 0.051],
+    rimColor: [0.54, 0.86, 0.98],
+    hazeColor: [0.034, 0.054, 0.076],
+    ugHazeColor: [0.025, 0.042, 0.064],
+    lampSpotInner: 0.36,
+    lampSpotOuter: 0.96,
+    microFlickerLamps: [1, 7],
+    volumetricShafts: [
+      { x: 340, width: 175, slant: 175, alpha: 0.145, rgb: "156, 228, 246" },
+      { x: 890, width: 195, slant: 185, alpha: 0.135, rgb: "148, 224, 244" },
+      { x: 1460, width: 180, slant: 180, alpha: 0.140, rgb: "154, 228, 246" },
+      { x: 1960, width: 165, slant: 170, alpha: 0.125, rgb: "145, 220, 242" },
+      { x: 2560, width: 190, slant: 180, alpha: 0.145, rgb: "162, 232, 248" },
+      { x: 3740, width: 130, slant: 95, alpha: 0.095, rgb: "126, 206, 232", underground: true },
+      { x: 4220, width: 135, slant: 95, alpha: 0.095, rgb: "126, 206, 232", underground: true },
+    ],
+    farSkyMid: "#09131c",
+    farSkyLow: "#0e1d29",
+    farRimRGB: "108, 194, 218",
+    farFogRGB: "14, 30, 42",
     badgeClass: "",
     stations: [
       { id: "PUMP A", x: 1180 },
@@ -189,16 +205,31 @@ const LEVELS = [
       { x: 3280, y: -110 },
       { x: 4240, y: -110 },
     ],
-    lampColor: [0.98, 0.74, 0.28],
-    lampConeRGB: "242, 184, 72",
-    dustRGB: "252, 220, 148",
-    lampTubeTint: "rgba(246, 182, 54, 0.64)",
-    ambientTint: [1.06, 0.96, 0.84],
-    clearRGB: [0.050, 0.043, 0.032],
-    farSkyMid: "#1a150f",
-    farSkyLow: "#261d12",
-    farRimRGB: "225, 170, 72",
-    farFogRGB: "48, 36, 18",
+    lightingTheme: "amber_industrial",
+    lampColor: [0.95, 0.64, 0.24],
+    lampConeRGB: "217, 138, 54",
+    dustRGB: "242, 188, 114",
+    lampTubeTint: "rgba(217, 138, 54, 0.66)",
+    ambientTint: [1.04, 0.88, 0.72],
+    clearRGB: [0.036, 0.031, 0.025],
+    rimColor: [0.88, 0.56, 0.22],
+    hazeColor: [0.135, 0.084, 0.040],
+    ugHazeColor: [0.032, 0.052, 0.074],
+    lampSpotInner: 0.40,
+    lampSpotOuter: 1.02,
+    microFlickerLamps: [2, 6],
+    volumetricShafts: [
+      { x: 260, width: 220, slant: 135, alpha: 0.165, rgb: "217, 138, 54", mullionBars: true },
+      { x: 1080, width: 210, slant: 120, alpha: 0.130, rgb: "217, 138, 54", mullionBars: true },
+      { x: 1680, width: 220, slant: 125, alpha: 0.135, rgb: "217, 138, 54", mullionBars: true },
+      { x: 2420, width: 215, slant: 120, alpha: 0.130, rgb: "217, 138, 54", mullionBars: true },
+      { x: 3440, width: 235, slant: 145, alpha: 0.175, rgb: "228, 148, 60", mullionBars: true },
+      { x: 3920, width: 220, slant: 140, alpha: 0.165, rgb: "224, 144, 58", mullionBars: true },
+    ],
+    farSkyMid: "#1e140a",
+    farSkyLow: "#2e1c0c",
+    farRimRGB: "217, 138, 54",
+    farFogRGB: "68, 42, 16",
     badgeClass: "sector-amber",
     stations: [
       { id: "REACTOR A", x: 1460 },
@@ -280,16 +311,30 @@ const LEVELS = [
       { x: 3220, y: 170 },
       { x: 5320, y: 170 },
     ],
-    lampColor: [0.78, 0.36, 0.98],
-    lampConeRGB: "190, 92, 245",
-    dustRGB: "226, 170, 255",
-    lampTubeTint: "rgba(186, 78, 245, 0.64)",
-    ambientTint: [1.02, 0.86, 1.12],
-    clearRGB: [0.048, 0.032, 0.062],
-    farSkyMid: "#150e22",
-    farSkyLow: "#22132e",
-    farRimRGB: "184, 96, 232",
-    farFogRGB: "42, 22, 54",
+    lightingTheme: "emergency_corridor",
+    lampColor: [0.74, 0.90, 1.0],
+    lampConeRGB: "172, 218, 242",
+    dustRGB: "208, 226, 240",
+    lampTubeTint: "rgba(196, 232, 252, 0.62)",
+    ambientTint: [0.84, 0.88, 0.98],
+    clearRGB: [0.030, 0.034, 0.046],
+    rimColor: [0.92, 0.24, 0.28],
+    hazeColor: [0.048, 0.040, 0.054],
+    ugHazeColor: [0.072, 0.024, 0.034],
+    lampSpotInner: 0.20,
+    lampSpotOuter: 0.56,
+    microFlickerLamps: [2, 8],
+    emergencyBeacons: [480, 1280, 2060, 2860, 3680, 4340, 4820],
+    volumetricShafts: [
+      { x: 520, width: 120, slant: 32, alpha: 0.115, rgb: "172, 218, 244", narrowFluoro: true },
+      { x: 1880, width: 120, slant: 32, alpha: 0.115, rgb: "172, 218, 244", narrowFluoro: true },
+      { x: 3340, width: 118, slant: 28, alpha: 0.110, rgb: "172, 218, 244", narrowFluoro: true },
+      { x: 4580, width: 160, slant: 0, alpha: 0.125, rgb: "235, 42, 58", corePulse: true },
+    ],
+    farSkyMid: "#120d14",
+    farSkyLow: "#1e0e14",
+    farRimRGB: "226, 52, 58",
+    farFogRGB: "54, 18, 24",
     badgeClass: "sector-violet",
     stations: [
       { id: "CORE A", x: 1140 },
@@ -500,6 +545,126 @@ const farBgCanvas = document.createElement("canvas");
 farBgCanvas.width = 640;
 farBgCanvas.height = 320;
 const farBgCtx = farBgCanvas.getContext("2d");
+
+// --- Этап 2: процедурные офскрин-текстуры для объёмного дыма/пара и шума сканеров (0 внешних ассетов) ---
+function createProceduralSteamPuffs(count = 3, size = 84) {
+  const puffs = [];
+  for (let pIdx = 0; pIdx < count; pIdx++) {
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const g = c.getContext("2d");
+    const half = size * 0.5;
+    let seed = (pIdx + 1) * 137.41;
+    const rand = () => {
+      seed = (seed * 16807.13 + 0.517) % 2147483647;
+      return (seed % 1000) / 1000;
+    };
+
+    // Многослойные асимметричные мягкие доли облака вместо плоского круга
+    const lobes = 11;
+    for (let i = 0; i < lobes; i++) {
+      const ang = (i / lobes) * Math.PI * 2 + rand() * 0.55;
+      const dist = (i === 0 ? 0 : 0.10 + rand() * 0.24) * size;
+      const lx = half + Math.cos(ang) * dist;
+      const ly = half + Math.sin(ang) * dist;
+      const lr = (0.18 + rand() * 0.16) * size;
+      const grad = g.createRadialGradient(lx, ly, lr * 0.08, lx, ly, lr);
+      const peak = i === 0 ? 0.34 : 0.20 + rand() * 0.14;
+      grad.addColorStop(0, `rgba(255, 255, 255, ${peak.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(235, 242, 248, ${(peak * 0.48).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(220, 232, 240, 0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(lx, ly, lr, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Модуляция мягким клеточным шумом для волокнистой фактуры пара
+    const imgData = g.getImageData(0, 0, size, size);
+    const d = imgData.data;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = (y * size + x) * 4;
+        const a = d[idx + 3];
+        if (a === 0) continue;
+        const nx = (x / size) * 6.28318 + pIdx * 1.9;
+        const ny = (y / size) * 6.28318 + pIdx * 2.7;
+        const n1 = Math.sin(nx * 2.1 + Math.cos(ny * 1.7)) * 0.5 + 0.5;
+        const n2 = Math.cos(ny * 3.4 - Math.sin(nx * 2.8)) * 0.5 + 0.5;
+        const mod = 0.62 + 0.38 * (n1 * 0.6 + n2 * 0.4);
+        const dx = (x - half) / half;
+        const dy = (y - half) / half;
+        const radialFade = Math.max(0, 1 - (dx * dx + dy * dy));
+        d[idx + 3] = Math.min(255, Math.round(a * mod * Math.pow(radialFade, 0.45)));
+      }
+    }
+    g.putImageData(imgData, 0, 0);
+    puffs.push(c);
+  }
+  return puffs;
+}
+
+function createProceduralBeamNoise(size = 128) {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const g = c.getContext("2d");
+  const imgData = g.createImageData(size, size);
+  const d = imgData.data;
+  for (let y = 0; y < size; y++) {
+    const v = (y / size) * Math.PI * 2;
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      // Бесшовная (periodic) слоистая пыль и лёгкие вертикальные волокна луча
+      const wisp =
+        0.48 * (Math.sin(u * 3 + Math.sin(v * 2) * 1.4) * 0.5 + 0.5) +
+        0.32 * (Math.cos(v * 4 + Math.sin(u * 2 + v)) * 0.5 + 0.5) +
+        0.20 * (Math.sin((u - v) * 6) * 0.5 + 0.5);
+      const speck = Math.pow(
+        Math.max(0, Math.sin(u * 9 + 1.3) * Math.cos(v * 7 + 0.7) * Math.sin((u + v) * 5)),
+        3.0
+      );
+      const alpha = Math.min(1, Math.max(0, (wisp - 0.36) * 0.58 + speck * 0.85));
+      const idx = (y * size + x) * 4;
+      d[idx] = 255;
+      d[idx + 1] = 255;
+      d[idx + 2] = 255;
+      d[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  g.putImageData(imgData, 0, 0);
+  return c;
+}
+
+const steamPuffSprites = createProceduralSteamPuffs(3, 84);
+const steamTintCanvas = document.createElement("canvas");
+steamTintCanvas.width = 84;
+steamTintCanvas.height = 84;
+const steamTintCtx = steamTintCanvas.getContext("2d");
+const beamNoiseCanvas = createProceduralBeamNoise(128);
+let beamNoisePattern = null;
+
+function drawTintedSteamPuff(targetCtx, spriteIdx, x, y, radius, rotation, r, g, b, alpha) {
+  if (alpha <= 0.006 || radius <= 1) return;
+  const sprite = steamPuffSprites[spriteIdx % steamPuffSprites.length];
+  const sz = steamTintCanvas.width;
+
+  steamTintCtx.globalCompositeOperation = "source-over";
+  steamTintCtx.clearRect(0, 0, sz, sz);
+  steamTintCtx.drawImage(sprite, 0, 0);
+  steamTintCtx.globalCompositeOperation = "source-in";
+  steamTintCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+  steamTintCtx.fillRect(0, 0, sz, sz);
+  steamTintCtx.globalCompositeOperation = "source-over";
+
+  targetCtx.save();
+  targetCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  targetCtx.translate(x, y);
+  targetCtx.rotate(rotation);
+  targetCtx.drawImage(steamTintCanvas, -radius, -radius, radius * 2, radius * 2);
+  targetCtx.restore();
+}
 
 const sprites = {};
 for (const [key, src] of Object.entries(spriteFiles)) {
@@ -2839,6 +3004,31 @@ function initAmbientWorld(lvl = currentLevel) {
     }
   }
 
+  // Медленно дрейфующие пылинки в объёмных лучах (Sector 09 диагональные god-rays / Sector 10 янтарная пыль)
+  const shafts = lvl && Array.isArray(lvl.volumetricShafts) ? lvl.volumetricShafts : [];
+  for (let sIdx = 0; sIdx < shafts.length; sIdx++) {
+    const sh = shafts[sIdx];
+    const moteCount = lvl.lightingTheme === "amber_industrial" ? 11 : 9;
+    for (let i = 0; i < moteCount; i++) {
+      const fracY = Math.random();
+      const ceilY = getCeilingY(sh.x);
+      const gy = getGroundY(sh.x);
+      const span = Math.max(120, gy - ceilY);
+      const cx = sh.x + sh.slant * fracY;
+      dustMotes.push({
+        shaftRef: sh,
+        shaftIdx: sIdx,
+        lampX: sh.x,
+        x: cx + (Math.random() - 0.5) * sh.width * 0.9,
+        y: ceilY + fracY * span,
+        vx: (sh.slant > 40 ? 6 : 2) + (Math.random() - 0.5) * 9,
+        vy: 4 + Math.random() * 8,
+        size: 1.1 + Math.random() * 2.1,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
   const ventXs = lvl && Array.isArray(lvl.ambientSteamVents) ? lvl.ambientSteamVents : [330, 870, 1620, 2430];
   ambientSteamVents = ventXs.map((vx, i) => ({
     x: vx,
@@ -2975,7 +3165,7 @@ function loadLevel(index, showTitle = false) {
 
   buildDeterministicTileArrays(lvl);
   if (typeof glRenderer.setSectorPalette === "function") {
-    glRenderer.setSectorPalette(lvl.ambientTint, lvl.clearRGB);
+    glRenderer.setSectorPalette(lvl.ambientTint, lvl.clearRGB, lvl.rimColor, lvl.hazeColor);
   }
 
   isPaused = false;
@@ -2992,7 +3182,7 @@ function loadLevel(index, showTitle = false) {
   shake = 0;
   cameraX = 0;
   cameraY = getGroundY(150) - 518;
-  camLookAhead = 88;
+  camLookAhead = 26;
   hackSoundTimer = 0;
   alarmSoundTimer = 0;
   hitstopTimer = 0;
@@ -3041,6 +3231,8 @@ function loadLevel(index, showTitle = false) {
     isHacking: false,
     boosting: false,
     angle: getGroundAngle(150),
+    prevVx: 0,
+    tiltAngle: 0,
     animTime: 0,
     alert: 0,
     hp: 100,
@@ -3095,9 +3287,13 @@ function loadLevel(index, showTitle = false) {
   lamps = lvl.lamps.map((entry, idx) => {
     const isObj = typeof entry === "object" && entry !== null;
     const isFaulty = isObj ? !!entry.faulty : false;
+    const microList = Array.isArray(lvl.microFlickerLamps) ? lvl.microFlickerLamps : [];
+    const hasMicroFlicker = !isFaulty && microList.includes(idx);
     return {
       x: isObj ? entry.x : entry,
       faulty: isFaulty,
+      microFlicker: hasMicroFlicker,
+      flickerSeed: idx * 3.71 + safeIdx * 1.93,
       offset: isObj && entry.offset !== undefined ? entry.offset : idx * 2.1,
       sparkMinor: idx === faultyLampIndex && !isFaulty,
       brightness: 1.0,
@@ -3344,7 +3540,34 @@ function triggerSkillCheckImpulse() {
 loadLevel(0, true);
 
 function spawnParticle(x, y, vx, vy, color, life, size, gravity = 0) {
-  particles.push({ x, y, vx, vy, color, life, maxLife: life, size, gravity });
+  particles.push({ kind: "spark", x, y, vx, vy, color, life, maxLife: life, size, gravity });
+}
+
+function spawnSteamParticle(x, y, vx, vy, opts = {}) {
+  const life = opts.life !== undefined ? opts.life : 1.05 + Math.random() * 0.5;
+  const startSize = opts.startSize !== undefined ? opts.startSize : 11 + Math.random() * 8;
+  const endSize = opts.endSize !== undefined ? opts.endSize : startSize * (1.85 + Math.random() * 0.65);
+  particles.push({
+    kind: "steam",
+    x,
+    y,
+    vx,
+    vy,
+    life,
+    maxLife: life,
+    size: startSize,
+    startSize,
+    endSize,
+    gravity: opts.gravity !== undefined ? opts.gravity : -14,
+    rotation: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 1.45,
+    baseAlpha: opts.alpha !== undefined ? opts.alpha : 0.34,
+    spriteIdx: Math.floor(Math.random() * steamPuffSprites.length),
+    tintR: opts.r,
+    tintG: opts.g,
+    tintB: opts.b,
+    dynamicLight: opts.dynamicLight !== false,
+  });
 }
 
 // --- 2D-окклюзия луча дрона (пересечение лучей с прямоугольниками контейнеров) ---
@@ -3498,15 +3721,29 @@ function update(dt) {
     return;
   }
 
-  // Живой воздух: медленно дрейфующая пыль в конусах ламп (с привязкой к локальной высоте пола)
+  // Живой воздух: медленно дрейфующая пыль в конусах ламп и диагональных объёмных лучах
   for (const m of dustMotes) {
-    m.x += (m.vx + Math.sin(time * 0.9 + m.phase) * 5) * dt;
-    m.y += m.vy * dt;
-    const mGy = getGroundY(m.lampX);
-    const mCeil = mGy - CORRIDOR_HEIGHT;
-    if (m.y > mGy - 12 || Math.abs(m.x - m.lampX) > 210) {
-      m.x = m.lampX + (Math.random() - 0.5) * 140;
-      m.y = mCeil + 8 + Math.random() * 45;
+    m.x += (m.vx + Math.sin(time * 0.85 + m.phase) * 5.5) * dt;
+    m.y += (m.vy + Math.cos(time * 0.65 + m.phase) * 1.8) * dt;
+    if (m.shaftRef) {
+      const sh = m.shaftRef;
+      const mGy = getGroundY(sh.x + sh.slant * 0.5);
+      const mCeil = getCeilingY(sh.x);
+      const span = Math.max(120, mGy - mCeil);
+      const frac = Math.max(0, Math.min(1, (m.y - mCeil) / span));
+      const cx = sh.x + sh.slant * frac;
+      if (m.y > mGy - 10 || Math.abs(m.x - cx) > sh.width * 0.72) {
+        const rf = Math.random() * 0.25;
+        m.x = sh.x + sh.slant * rf + (Math.random() - 0.5) * sh.width * 0.75;
+        m.y = mCeil + rf * span + 6;
+      }
+    } else {
+      const mGy = getGroundY(m.lampX);
+      const mCeil = mGy - CORRIDOR_HEIGHT;
+      if (m.y > mGy - 12 || Math.abs(m.x - m.lampX) > 210) {
+        m.x = m.lampX + (Math.random() - 0.5) * 140;
+        m.y = mCeil + 8 + Math.random() * 45;
+      }
     }
   }
 
@@ -3528,20 +3765,23 @@ function update(dt) {
     }
   }
 
-  // Редкие декоративные выбросы пара вверх из точек пола
+  // Редкие декоративные выбросы объёмного пара вверх из точек пола
   for (const v of ambientSteamVents) {
     if (v.active > 0) {
       v.active -= dt;
-      if (Math.random() < dt * 18) {
-        spawnParticle(
+      if (Math.random() < dt * 11) {
+        spawnSteamParticle(
           v.x + (Math.random() - 0.5) * 14,
-          getGroundY(v.x) - 2,
-          (Math.random() - 0.5) * 16,
-          -55 - Math.random() * 45,
-          "rgba(185, 212, 224, 0.24)",
-          0.95 + Math.random() * 0.45,
-          6 + Math.random() * 7,
-          -12
+          getGroundY(v.x) - 4,
+          (Math.random() - 0.5) * 18,
+          -48 - Math.random() * 38,
+          {
+            life: 1.05 + Math.random() * 0.55,
+            startSize: 12 + Math.random() * 7,
+            endSize: 28 + Math.random() * 14,
+            alpha: 0.30,
+            gravity: -10,
+          }
         );
       }
     } else {
@@ -3580,29 +3820,34 @@ function update(dt) {
 
     if (nearCam) {
       const svGy = getGroundY(sv.x);
-      if (isActive && Math.random() < dt * (isEndTelegraph ? 16 : 30)) {
-        const tint = sampleDynamicLightRGB(sv.x, svGy - 95);
-        spawnParticle(
-          sv.x + (Math.random() - 0.5) * (sv.width * 0.72),
-          svGy - 6,
-          (Math.random() - 0.5) * 26,
-          -95 - Math.random() * 65,
-          `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${isEndTelegraph ? 0.22 : 0.34})`,
-          0.95 + Math.random() * 0.55,
-          12 + Math.random() * 14,
-          -18
+      if (isActive && Math.random() < dt * (isEndTelegraph ? 10 : 18)) {
+        spawnSteamParticle(
+          sv.x + (Math.random() - 0.5) * (sv.width * 0.68),
+          svGy - 8,
+          (Math.random() - 0.5) * 28,
+          -88 - Math.random() * 58,
+          {
+            life: 1.05 + Math.random() * 0.55,
+            startSize: 18 + Math.random() * 12,
+            endSize: 44 + Math.random() * 20,
+            alpha: isEndTelegraph ? 0.26 : 0.40,
+            gravity: -16,
+          }
         );
-      } else if (isPreTelegraph && Math.random() < dt * 16) {
+      } else if (isPreTelegraph && Math.random() < dt * 11) {
         // Тонкая струйка-телеграф за 1 секунду до основного выброса
-        spawnParticle(
-          sv.x + (Math.random() - 0.5) * 22,
-          svGy - 4,
+        spawnSteamParticle(
+          sv.x + (Math.random() - 0.5) * 20,
+          svGy - 5,
           (Math.random() - 0.5) * 14,
-          -75 - Math.random() * 45,
-          "rgba(220, 238, 245, 0.34)",
-          0.55 + Math.random() * 0.25,
-          4 + Math.random() * 4,
-          -10
+          -72 - Math.random() * 42,
+          {
+            life: 0.60 + Math.random() * 0.25,
+            startSize: 7 + Math.random() * 4,
+            endSize: 16 + Math.random() * 7,
+            alpha: 0.34,
+            gravity: -10,
+          }
         );
       }
     }
@@ -3735,6 +3980,22 @@ function update(dt) {
           320
         );
       }
+    } else if (lamp.microFlicker && !escapeMode) {
+      // Органичное микро-мерцание балласта строго на 1–2 выбранных лампах сектора (без утомительного строба)
+      const s = lamp.flickerSeed || 1.7;
+      const slowGate = Math.sin(time * 0.72 + s) * Math.sin(time * 1.19 + s * 1.7);
+      let b = 0.99;
+      if (slowGate > 0.64) {
+        const microWave = Math.sin(time * 23.0 + s) * 0.55 + Math.sin(time * 37.3 + s * 2.3) * 0.45;
+        const dip = microWave < -0.25 ? (0.74 + (microWave + 1.0) * 0.16) : 0.96;
+        b = dip;
+      } else {
+        b = 0.97 + 0.03 * Math.sin(time * 2.8 + s);
+      }
+      lamp.brightness = Math.max(0.68, Math.min(1.02, b));
+      lamp.isShorting = false;
+      lamp.isDark = false;
+      lamp.lastStage = "on";
     } else {
       lamp.brightness = 1.0;
       lamp.isShorting = false;
@@ -3747,6 +4008,12 @@ function update(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.vy += (p.gravity || 0) * dt;
+    if (p.kind === "steam") {
+      p.vx *= Math.max(0, 1 - dt * 0.65);
+      p.rotation += (p.rotSpeed || 0) * dt;
+      const age = 1 - Math.max(0, p.life / p.maxLife);
+      p.size = p.startSize + (p.endSize - p.startSize) * Math.pow(age, 0.75);
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt;
@@ -3895,9 +4162,17 @@ function update(dt) {
     const prevPlayerX = player.x;
     player.x = Math.max(70, Math.min(door.open ? worldWidth - 90 : door.x - 85, player.x + player.vx * dt));
 
-    // Плавная интерполяция угла наклона робота вдоль профиля рампы
+    // Плавная интерполяция угла наклона робота вдоль профиля рампы + едва заметный инерционный наклон при разгоне/торможении
     const targetAngle = Math.max(-0.52, Math.min(0.52, getGroundAngle(player.x)));
     player.angle += (targetAngle - player.angle) * Math.min(1, dt * 10);
+
+    const accelX = dt > 0.001 ? (player.vx - (player.prevVx || 0)) / dt : 0;
+    player.prevVx = player.vx;
+    const rawTilt = (player.isHacking || player.hiding)
+      ? 0
+      : (player.vx / 275) * 0.026 + (accelX / 2500) * 0.062;
+    const targetTilt = Math.max(-0.085, Math.min(0.085, rawTilt));
+    player.tiltAngle = (player.tiltAngle || 0) + (targetTilt - (player.tiltAngle || 0)) * Math.min(1, dt * 11.5);
 
     // Физическая коллизия с активными лазерными заслонками (отталкивающий импульс + ALERT ближайшего дрона)
     for (const lg of laserGates) {
@@ -4198,8 +4473,20 @@ function update(dt) {
     }
     if (st.done) {
       sc.active = false;
-      if (Math.random() < dt * 7) {
-        spawnParticle(st.x + (Math.random() - 0.5) * 60, getGroundY(st.x) - 55, (Math.random() - 0.5) * 18, -32 - Math.random() * 25, "rgba(180,210,220,0.28)", 1.1, 10);
+      if (Math.random() < dt * 4.5) {
+        spawnSteamParticle(
+          st.x + (Math.random() - 0.5) * 56,
+          getGroundY(st.x) - 58,
+          (Math.random() - 0.5) * 16,
+          -30 - Math.random() * 24,
+          {
+            life: 1.15 + Math.random() * 0.45,
+            startSize: 12 + Math.random() * 6,
+            endSize: 28 + Math.random() * 12,
+            alpha: 0.28,
+            gravity: -8,
+          }
+        );
       }
       continue;
     }
@@ -4867,10 +5154,13 @@ function update(dt) {
     }
   }
 
-  // 2D-камера: плавное упреждение по X и вертикальное слежение за рельефом с лёгким упреждением наклона
-  const desiredLookAhead = player.facing * (Math.abs(player.vx) > 20 ? 104 : 84);
-  camLookAhead += (desiredLookAhead - camLookAhead) * Math.min(1, dt * 3.4);
-  const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x + camLookAhead - canvas.width * 0.42));
+  // 2D-камера: плавное упреждение по X (~40–60 px в сторону движения) и вертикальное слежение за рельефом
+  const speedRatio = Math.min(1, Math.abs(player.vx) / 340);
+  const desiredLookAhead = Math.abs(player.vx) > 14
+    ? Math.sign(player.vx) * (42 + speedRatio * 18)
+    : player.facing * 24;
+  camLookAhead += (desiredLookAhead - camLookAhead) * Math.min(1, dt * 3.8);
+  const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x + camLookAhead - canvas.width * 0.48));
   cameraX += (targetCamX - cameraX) * Math.min(1, dt * 5.8);
 
   const curGy = getGroundY(player.x);
@@ -4943,9 +5233,17 @@ function buildSceneLights(sx, sy) {
   const lights = [];
   const viewMargin = 460;
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+  const overloadActive = isCoreOverloadActive();
+  const overloadSlowPulse = overloadActive
+    ? (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(time * (coreOverload && coreOverload.temp > 75 ? 5.6 : 3.2))))
+    : 1.0;
 
-  // 1) Потолочные лампы (цвет зависит от сектора; при коротком замыкании гаснут до 0)
+  // 1) Потолочные лампы (уникальная оптика и спектр для каждого сектора; микро-мерцание только на 1–2 выбранных)
   const [lr, lg, lb] = currentLevel.lampColor;
+  const spotInner = currentLevel.lampSpotInner !== undefined ? currentLevel.lampSpotInner : 0.40;
+  const spotOuter = currentLevel.lampSpotOuter !== undefined ? currentLevel.lampSpotOuter : 1.02;
+  const isEmergencyCorridor = currentLevel.lightingTheme === "emergency_corridor";
+
   for (let idx = 0; idx < lamps.length; idx++) {
     const lamp = lamps[idx];
     const lx = lamp.x;
@@ -4954,31 +5252,35 @@ function buildSceneLights(sx, sy) {
 
     if (!escapeMode && lamp.isDark) continue;
 
-    const baseFlicker = 0.90 + Math.sin(time * 5 + lx) * 0.06;
     const faultMult = escapeMode ? 1.0 : lamp.brightness;
-    const intensity = (escapeMode ? 1.45 * emergencyPulse : 1.25 * baseFlicker) * faultMult;
+    const baseLevel = isEmergencyCorridor ? 1.48 : 1.36;
+    const intensity = (escapeMode ? 1.55 * emergencyPulse : baseLevel) * faultMult;
 
     if (intensity > 0.02) {
       const inArena = coreOverload && lx >= coreOverload.startX - 80;
       let r = escapeMode ? 1.0 : lr;
-      let g = escapeMode ? 0.16 : lg;
+      let g = escapeMode ? 0.14 : lg;
       let b = escapeMode ? 0.14 : lb;
       let lampInt = intensity;
 
-      if (inArena && isCoreOverloadActive()) {
-        r = 1.0; g = 0.24; b = 0.18;
-        lampInt = 1.38 * emergencyPulse;
+      if (inArena && overloadActive) {
+        // Плавная пульсация аварийного света при Core Overload
+        r = 1.0; g = 0.20; b = 0.18;
+        lampInt = 1.46 * overloadSlowPulse;
+      } else if (overloadActive && isEmergencyCorridor) {
+        // В остальном коридоре Sector 11 люминесцентный свет мягко дышит в такт перегрузке
+        lampInt *= (0.76 + 0.24 * overloadSlowPulse);
       } else if (inArena && isCoreStabilized()) {
-        r = 0.34; g = 0.90; b = 0.96;
-        lampInt = 1.25 * baseFlicker;
+        r = 0.36; g = 0.92; b = 0.98;
+        lampInt = 1.32;
       }
 
       const lampLightY = getCeilingY(lx) + 4 - cameraY + sy;
       lights.push({
         x: scrX,
         y: lampLightY,
-        z: 105,
-        radius: 560,
+        z: isEmergencyCorridor ? 96 : 108,
+        radius: isEmergencyCorridor ? 540 : 590,
         r,
         g,
         b,
@@ -4986,8 +5288,8 @@ function buildSceneLights(sx, sy) {
         spot: true,
         dirX: 0,
         dirY: 1,
-        innerAngle: 0.42,
-        outerAngle: 1.05,
+        innerAngle: spotInner,
+        outerAngle: spotOuter,
       });
     }
 
@@ -5002,6 +5304,47 @@ function buildSceneLights(sx, sy) {
         g: lamp.faulty ? 0.80 : Math.min(1, lg + 0.18),
         b: lamp.faulty ? 0.34 : Math.min(1, lb + 0.18),
         intensity: lamp.faulty ? 1.55 : 1.15,
+        spot: false,
+      });
+    }
+  }
+
+  // 1b) Секторные акцентные источники: янтарный контровой свет в Sector 10 и красные аварийные рефлексы в Sector 11
+  if (currentLevel.lightingTheme === "amber_industrial" && Array.isArray(currentLevel.volumetricShafts)) {
+    for (const sh of currentLevel.volumetricShafts) {
+      const shScrX = sh.x + sh.slant * 0.45 - cameraX + sx;
+      if (shScrX < -viewMargin || shScrX > canvas.width + viewMargin) continue;
+      const ug = Math.max(0, Math.min(1, (getFloorOffsetY(sh.x) - 35) / 85));
+      const warmWeight = 1.0 - ug * 0.52;
+      lights.push({
+        x: shScrX,
+        y: getGroundY(sh.x) - 210 - cameraY + sy,
+        z: 42,
+        radius: 360,
+        r: 0.92,
+        g: 0.56,
+        b: 0.20,
+        intensity: 0.72 * warmWeight,
+        spot: false,
+      });
+    }
+  } else if (isEmergencyCorridor && Array.isArray(currentLevel.emergencyBeacons)) {
+    for (let bIdx = 0; bIdx < currentLevel.emergencyBeacons.length; bIdx++) {
+      const bx = currentLevel.emergencyBeacons[bIdx];
+      const bScrX = bx - cameraX + sx;
+      if (bScrX < -viewMargin || bScrX > canvas.width + viewMargin) continue;
+      const beaconWave = overloadActive
+        ? (0.55 + 0.45 * Math.sin(time * 4.2 + bIdx * 0.85))
+        : (0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(time * 2.15 + bIdx * 1.6), 1.6));
+      lights.push({
+        x: bScrX,
+        y: getGroundY(bx) - 185 - cameraY + sy,
+        z: 66,
+        radius: overloadActive ? 340 : 285,
+        r: 0.98,
+        g: 0.12,
+        b: 0.16,
+        intensity: (overloadActive ? 1.25 : 0.88) * beaconWave,
         spot: false,
       });
     }
@@ -5462,6 +5805,31 @@ function renderFarParallaxBackdrop(sx, sy) {
     }
   }
 
+  // 2b) Сектор 10: тёплые янтарно-натриевые проёмы контрового света (#d98a36) за тёмными вертикальными балками
+  if (currentLevel.lightingTheme === "amber_industrial" && !escapeMode) {
+    const winSpan = 195;
+    const winShift = cameraX * 0.24 * 0.5;
+    const wStart = Math.floor((winShift - 120) / winSpan);
+    const wEnd = Math.ceil((winShift + W + 120) / winSpan);
+    for (let i = wStart; i <= wEnd; i++) {
+      const wx = i * winSpan - winShift + 30;
+      const ww = 92;
+      const wy = 34;
+      const wh = H - 86;
+      const wGrad = fctx.createRadialGradient(wx + ww * 0.5, wy + wh * 0.38, 10, wx + ww * 0.5, wy + wh * 0.48, wh * 0.78);
+      wGrad.addColorStop(0, "rgba(246, 174, 78, 0.52)");
+      wGrad.addColorStop(0.45, "rgba(217, 138, 54, 0.28)");
+      wGrad.addColorStop(1, "rgba(217, 138, 54, 0)");
+      fctx.fillStyle = wGrad;
+      fctx.fillRect(wx - 28, wy - 12, ww + 56, wh + 24);
+
+      // Тёмные вертикальные балки-переплёты поверх янтарного проёма
+      fctx.fillStyle = "rgba(8, 10, 13, 0.88)";
+      fctx.fillRect(wx + 24, wy - 16, 10, wh + 32);
+      fctx.fillRect(wx + 58, wy - 16, 10, wh + 32);
+    }
+  }
+
   // 3) Основной дальний слой (0.3x): фермы мостовых кранов, колонны и переходы
   const midShift = cameraX * 0.30 * 0.5;
   const colSpan = 260;
@@ -5551,6 +5919,8 @@ function renderFarParallaxBackdrop(sx, sy) {
   fctx.fillRect(0, 0, W, H);
 
   // 5) Подземная атмосфера (y > 60): закрываем открытые окна за стенами глухой подземной кладкой и трубами
+  const isAmberSector = currentLevel.lightingTheme === "amber_industrial";
+  const isEmergSector = currentLevel.lightingTheme === "emergency_corridor";
   const stripW = 8;
   const pipeShift = cameraX * 0.42 * 0.5;
   for (let px = 0; px < W; px += stripW) {
@@ -5561,11 +5931,12 @@ function renderFarParallaxBackdrop(sx, sy) {
 
     fctx.save();
     fctx.globalAlpha = ugAlpha;
-    fctx.fillStyle = "#080d13";
+    // В Sector 10 подполье намеренно уходит в холодный сине-стальной мрак для контраста с янтарным верхом
+    fctx.fillStyle = isAmberSector ? "#060c14" : (isEmergSector ? "#0a070c" : "#060a0f");
     fctx.fillRect(px, 0, stripW + 1, H);
 
     // Горизонтальные швы подземной бетонной кладки
-    fctx.fillStyle = "rgba(17, 25, 34, 0.75)";
+    fctx.fillStyle = isAmberSector ? "rgba(18, 34, 48, 0.72)" : "rgba(15, 22, 30, 0.72)";
     for (let row = 24; row < H; row += 34) {
       fctx.fillRect(px, row, stripW + 1, 2);
     }
@@ -5573,7 +5944,7 @@ function renderFarParallaxBackdrop(sx, sy) {
     // Вертикальные магистральные трубы под землёй
     const pPhase = (((px + pipeShift) % 72) + 72) % 72;
     if (pPhase < 14) {
-      fctx.fillStyle = pPhase < 5 ? "#14202c" : "#0b1219";
+      fctx.fillStyle = pPhase < 5 ? (isAmberSector ? "#132638" : "#121e2a") : "#090f16";
       fctx.fillRect(px, 0, stripW + 1, H);
     }
     fctx.restore();
@@ -5700,7 +6071,19 @@ function renderWebGLWorld(sx, sy) {
     glRenderer.drawBackdropCanvas(farBgCanvas);
   }
 
-  // 1) Фоновая бруталистская стена, привязанная к локальной высоте рельефа (в подземелье Ambient холоднее и темнее)
+  // Динамический контровой rim-цвет для игрового слоя (учитывает тревогу / Core Overload / палитру сектора)
+  const baseRim = currentLevel.rimColor || [0.54, 0.86, 0.98];
+  const baseHaze = currentLevel.hazeColor || [0.035, 0.056, 0.078];
+  const ugHaze = currentLevel.ugHazeColor || [0.025, 0.042, 0.064];
+  const overloadNow = isCoreOverloadActive();
+  const overloadWave = overloadNow ? (0.65 + 0.35 * (0.5 + 0.5 * Math.sin(time * 4.4))) : 1.0;
+  const activeRimColor = escapeMode
+    ? [1.0, 0.24, 0.22]
+    : (overloadNow
+      ? [1.0, 0.22 * overloadWave, 0.24 * overloadWave]
+      : baseRim);
+
+  // 1) Фоновая бруталистская стена: низкий Chiaroscuro ambient + лёгкая дымка глубины + чуть приглушённый контраст
   const wallTileW = 512;
   const firstWallIdx = Math.floor(cameraX / wallTileW) - 1;
   const lastWallIdx = Math.ceil((cameraX + canvas.width) / wallTileW) + 1;
@@ -5710,30 +6093,44 @@ function renderWebGLWorld(sx, sy) {
     const maxGy = Math.max(getGroundY(worldLeft), getGroundY(midX), getGroundY(worldLeft + wallTileW));
     const ug = Math.max(0, Math.min(1, (getFloorOffsetY(midX) - 26) / 56));
     const wallKey = getWallTileKey(idx);
+    const tileHaze = [
+      baseHaze[0] + (ugHaze[0] - baseHaze[0]) * ug,
+      baseHaze[1] + (ugHaze[1] - baseHaze[1]) * ug,
+      baseHaze[2] + (ugHaze[2] - baseHaze[2]) * ug,
+    ];
+    // В Sector 10 подполье контрастирует холодным синим теневым ambient против янтарного верха
+    const ambR = currentLevel.lightingTheme === "amber_industrial"
+      ? (0.080 - 0.048 * ug)
+      : (0.068 - 0.026 * ug);
+    const ambG = currentLevel.lightingTheme === "amber_industrial"
+      ? (0.082 - 0.024 * ug)
+      : (0.085 - 0.028 * ug);
+    const ambB = currentLevel.lightingTheme === "amber_industrial"
+      ? (0.084 + 0.018 * ug)
+      : (0.106 - 0.026 * ug);
+
     glRenderer.drawSprite(wallKey, {
       x: worldLeft - cameraX + sx,
       y: maxGy + 24 - 556 - cameraY + sy,
       w: wallTileW,
       h: 556,
       layerZ: -26,
-      ambient: [
-        0.18 - 0.07 * ug,
-        0.22 - 0.07 * ug,
-        0.26 - 0.04 * ug,
-      ],
-      specStrength: 0.30,
+      ambient: [ambR, ambG, ambB],
+      specStrength: 0.26,
       shininess: 22,
-      emissiveBoost: wallKey === "wallVar1" ? 1.15 : 0.0,
+      emissiveBoost: wallKey === "wallVar1" ? 1.12 : 0.0,
       isBackgroundWall: true,
+      hazeAmount: currentLevel.lightingTheme === "amber_industrial" ? (0.30 - 0.06 * ug) : 0.22,
+      hazeColor: tileHaze,
+      bgContrast: 0.84,
+      rimStrength: 0.0,
     });
   }
 
   // 1b) Настенные 2.5D-панели PROP_ControlPanel_sheet (строго ПОСЛЕ задней стены и ДО переднего плана)
-  // Привязка к рельефу: getGroundY(x) - 105 - cameraY + sy, размер 80x80, принимают свет и 2.5D-тени на стене
   if (isReady("controlPanel") && glRenderer.hasSprite("controlPanel")) {
     const wallPanelSize = 80;
 
-    // Декоративные и реактивные настенные панели уровня (wallPanels)
     if (currentLevel.wallPanels) {
       for (const wp of currentLevel.wallPanels) {
         const wpScrX = wp.x - cameraX + sx;
@@ -5748,16 +6145,17 @@ function renderWebGLWorld(sx, sy) {
           frameIndex: isOff ? 1 : 0,
           frameCount: 2,
           layerZ: -20,
-          ambient: [0.30, 0.34, 0.40],
-          specStrength: 0.68,
-          shininess: 38,
-          emissiveBoost: isOff ? 0.0 : 1.45,
+          ambient: [0.13, 0.16, 0.20],
+          specStrength: 0.72,
+          shininess: 40,
+          emissiveBoost: isOff ? 0.0 : 1.48,
           isBackgroundWall: true,
+          rimStrength: 0.38,
+          rimColor: activeRimColor,
         });
       }
     }
 
-    // Настенные электрощитки отключения камер (SECTOR 10 / 11): кадр 0 — активен, кадр 1 — обесточен
     for (const cam of securityCameras) {
       const pScrX = cam.panelX - cameraX + sx;
       if (pScrX < -160 || pScrX > canvas.width + 160) continue;
@@ -5771,15 +6169,16 @@ function renderWebGLWorld(sx, sy) {
         frameIndex: isOff ? 1 : 0,
         frameCount: 2,
         layerZ: -20,
-        ambient: [0.30, 0.34, 0.40],
-        specStrength: 0.68,
-        shininess: 38,
-        emissiveBoost: isOff ? 0.0 : 1.45,
+        ambient: [0.13, 0.16, 0.20],
+        specStrength: 0.72,
+        shininess: 40,
+        emissiveBoost: isOff ? 0.0 : 1.48,
         isBackgroundWall: true,
+        rimStrength: 0.42,
+        rimColor: activeRimColor,
       });
     }
 
-    // Пульты 3 тепловых клапанов Зала Ядра (SECTOR 11): кадр 0 — до сброса, кадр 1 — после сброса
     if (coreOverload && coreOverload.valves) {
       const isCalmArena = coreOverload.phase === "stabilized";
       for (const v of coreOverload.valves) {
@@ -5795,17 +6194,19 @@ function renderWebGLWorld(sx, sy) {
           frameIndex: calmValve ? 1 : 0,
           frameCount: 2,
           layerZ: -18,
-          ambient: [0.30, 0.34, 0.40],
-          specStrength: 0.68,
-          shininess: 38,
-          emissiveBoost: calmValve ? 0.0 : 1.45,
+          ambient: [0.14, 0.16, 0.20],
+          specStrength: 0.74,
+          shininess: 40,
+          emissiveBoost: calmValve ? 0.0 : 1.48,
           isBackgroundWall: true,
+          rimStrength: 0.48,
+          rimColor: activeRimColor,
         });
       }
     }
   }
 
-  // 2) Многоуровневый бетонный пол и наклонные рампы (повёрнутые сегменты ENV_ConcreteFloor по floorProfile)
+  // 2) Многоуровневый бетонный пол и наклонные рампы (Chiaroscuro ambient + влажный отклик нормалей)
   const pts = currentLevel.floorProfile;
   for (let sIdx = 0; sIdx < pts.length - 1; sIdx++) {
     const a = pts[sIdx];
@@ -5840,10 +6241,12 @@ function renderWebGLWorld(sx, sy) {
         flipX: 1,
         rotation: segAngle,
         layerZ: 0,
-        ambient: [0.25, 0.29, 0.34],
-        specStrength: 0.36,
-        shininess: 26,
+        ambient: [0.10, 0.125, 0.15],
+        specStrength: 0.58,
+        shininess: 42,
         emissiveBoost: 0.0,
+        hazeAmount: 0.05,
+        hazeColor: baseHaze,
       });
     }
   }
@@ -5862,10 +6265,12 @@ function renderWebGLWorld(sx, sy) {
       w: 152,
       h: 64,
       layerZ: 8,
-      ambient: [0.28, 0.32, 0.37],
-      specStrength: 0.55,
-      shininess: 36,
-      emissiveBoost: escapeMode ? 0.30 : (lamp.isDark ? 0.0 : (isDimFault ? 0.22 : 1.35)),
+      ambient: [0.13, 0.16, 0.19],
+      specStrength: 0.62,
+      shininess: 38,
+      emissiveBoost: escapeMode ? 0.30 : (lamp.isDark ? 0.0 : (isDimFault ? 0.22 : 1.38 * lamp.brightness)),
+      rimStrength: 0.24,
+      rimColor: activeRimColor,
     });
   }
 
@@ -5884,14 +6289,16 @@ function renderWebGLWorld(sx, sy) {
       frameIndex: doorAnim.frameIndex,
       frameCount: doorAnim.frameCount,
       layerZ: 2,
-      ambient: [0.28, 0.32, 0.38],
-      specStrength: 0.58,
-      shininess: 36,
-      emissiveBoost: 1.25,
+      ambient: [0.13, 0.16, 0.20],
+      specStrength: 0.66,
+      shininess: 38,
+      emissiveBoost: 1.30,
+      rimStrength: 0.55,
+      rimColor: activeRimColor,
     });
   }
 
-  // 5) Hero-станции KEF-934 (процедурная Normal Map по фильтру Собеля)
+  // 5) Hero-станции KEF-934 (процедурная Normal Map по фильтру Собеля + контровой свет)
   for (const st of stations) {
     if (!isReady("station")) continue;
     const img = sprites.station;
@@ -5904,18 +6311,19 @@ function renderWebGLWorld(sx, sy) {
       w: drawW,
       h: drawH,
       layerZ: 6,
-      ambient: [0.30, 0.34, 0.40],
-      specStrength: 0.62,
-      shininess: 34,
-      emissiveBoost: 1.30,
+      ambient: [0.14, 0.17, 0.21],
+      specStrength: 0.68,
+      shininess: 36,
+      emissiveBoost: 1.34,
+      rimStrength: 0.68,
+      rimColor: activeRimColor,
     });
   }
 
-  // 6) Игрок (Service Unit SV-09: наклоняется по углу рампы с корректным поворотом нормалей в GLSL)
+  // 6) Игрок (Service Unit SV-09: усиленный контровой rim + инерционный наклон при разгоне/торможении)
   if (!player.inTunnel) {
     const pAnim = getPlayerRenderFrame(true);
     const bob = !pAnim.usesSheet && Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
-    const accelLean = player.isHacking ? 0 : (player.vx / 275) * 0.045;
     const pGy = getGroundY(player.x);
     if (isReady(pAnim.key)) {
       const img = sprites[pAnim.key];
@@ -5934,18 +6342,20 @@ function renderWebGLWorld(sx, sy) {
         frameIndex: pAnim.frameIndex,
         frameCount: pAnim.frameCount,
         flipX: player.facing,
-        rotation: player.angle + accelLean,
+        rotation: player.angle + (player.tiltAngle || 0),
         layerZ: 10,
-        ambient: [0.30, 0.35, 0.40],
-        specStrength: 0.64,
-        shininess: 38,
-        emissiveBoost: player.hiding ? 0.62 : 1.32,
+        ambient: [0.15, 0.19, 0.23],
+        specStrength: 0.72,
+        shininess: 40,
+        emissiveBoost: player.hiding ? 0.65 : 1.38,
         alpha: invulnAlpha,
+        rimStrength: player.inDarkness ? 0.38 : 0.88,
+        rimColor: activeRimColor,
       });
     }
   }
 
-  // 7) Контейнеры-укрытия (поверх игрока, чтобы при приседании он прятался за ними)
+  // 7) Контейнеры-укрытия (поверх игрока, с чётким контровым бликом по фаскам)
   for (const c of crates) {
     if (!isReady("crate")) continue;
     const img = sprites.crate;
@@ -5957,20 +6367,25 @@ function renderWebGLWorld(sx, sy) {
       w,
       h: c.h,
       layerZ: 14,
-      ambient: [0.28, 0.33, 0.38],
-      specStrength: 0.54,
-      shininess: 32,
-      emissiveBoost: 1.15,
+      ambient: [0.13, 0.16, 0.20],
+      specStrength: 0.62,
+      shininess: 34,
+      emissiveBoost: 1.18,
+      rimStrength: 0.66,
+      rimColor: activeRimColor,
     });
   }
 
-  // 8) Патрульные дроны (с учётом flipX по d.dir)
+  // 8) Патрульные дроны (с учётом flipX по d.dir и чётким контровым силуэтом)
   for (const d of drones) {
     if (!isReady("drone")) continue;
     const hover = Math.sin(time * 4 + d.x * 0.01) * 6;
     const img = sprites.drone;
     const h = 96;
     const w = h * (img.naturalWidth / img.naturalHeight);
+    const droneRim = d.state === "ALERT"
+      ? [1.0, 0.22, 0.22]
+      : (d.state === "SUSPICIOUS" ? [0.98, 0.76, 0.28] : activeRimColor);
     glRenderer.drawSprite("drone", {
       anchorX: d.x - cameraX + sx,
       anchorY: d.y + hover - cameraY + sy,
@@ -5981,10 +6396,12 @@ function renderWebGLWorld(sx, sy) {
       flipX: d.dir,
       rotation: 0,
       layerZ: 18,
-      ambient: [0.30, 0.34, 0.40],
-      specStrength: 0.68,
-      shininess: 42,
-      emissiveBoost: 1.35,
+      ambient: [0.14, 0.18, 0.22],
+      specStrength: 0.76,
+      shininess: 44,
+      emissiveBoost: 1.40,
+      rimStrength: 0.86,
+      rimColor: droneRim,
     });
   }
 
@@ -6037,14 +6454,21 @@ function drawBackground(glActive) {
     }
   }
 
-  // Мягкая темная атмосферная дымка (в WebGL LIT 2.5D — чуть мягче, чтобы не глушить нормали и окна)
-  if (!glActive || renderMode !== 1) {
-    const k = glActive && renderMode === 0 ? 0.36 : 0.85;
+  // Мягкое Chiaroscuro-обрамление сверху/снизу (в WebGL LIT 2.5D центр остаётся чистым, чтобы не глушить rim-свет и силуэты; в UNLIT — без дымки)
+  if (!glActive) {
     const hazeGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    hazeGrad.addColorStop(0, `rgba(9, 13, 17, ${(0.44 * k).toFixed(3)})`);
-    hazeGrad.addColorStop(0.55, `rgba(9, 13, 17, ${(0.34 * k).toFixed(3)})`);
-    hazeGrad.addColorStop(1, `rgba(9, 13, 17, ${(0.44 * k).toFixed(3)})`);
+    hazeGrad.addColorStop(0, "rgba(7, 10, 13, 0.42)");
+    hazeGrad.addColorStop(0.55, "rgba(7, 10, 13, 0.24)");
+    hazeGrad.addColorStop(1, "rgba(7, 10, 13, 0.42)");
     ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else if (renderMode === 0) {
+    const frameGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    frameGrad.addColorStop(0, "rgba(7, 10, 13, 0.22)");
+    frameGrad.addColorStop(0.28, "rgba(7, 10, 13, 0)");
+    frameGrad.addColorStop(0.76, "rgba(7, 10, 13, 0)");
+    frameGrad.addColorStop(1, "rgba(7, 10, 13, 0.24)");
+    ctx.fillStyle = frameGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 }
@@ -6282,11 +6706,504 @@ function drawTerrainStructure() {
   ctx.restore();
 }
 
+// --- Этап 2: Влажный/маслянистый блик по полу и наклонным рампам (учитывает getGroundY) ---
+function drawFloorSpecularity(glActive) {
+  if (glActive && renderMode !== 0) return;
+  const pts = currentLevel.floorProfile;
+  if (!pts || pts.length < 2) return;
+
+  const viewLeft = cameraX - 260;
+  const viewRight = cameraX + canvas.width + 260;
+  const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+  const overloadActive = isCoreOverloadActive();
+  const overloadPulse = overloadActive
+    ? (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(time * (coreOverload && coreOverload.temp > 75 ? 5.6 : 3.2))))
+    : 1.0;
+
+  // Собираем список световых пятен на поверхности пола/рамп (worldX, halfW, rgb, alpha)
+  const reflections = [];
+  const [lr, lg, lb] = currentLevel.lampColor;
+  const lampR = Math.round(lr * 255);
+  const lampG = Math.round(lg * 255);
+  const lampB = Math.round(lb * 255);
+  const isEmerg = currentLevel.lightingTheme === "emergency_corridor";
+
+  // 1) Потолочные лампы
+  for (let i = 0; i < lamps.length; i++) {
+    const lamp = lamps[i];
+    if (lamp.x < viewLeft || lamp.x > viewRight) continue;
+    if (!escapeMode && lamp.isDark) continue;
+    const inArena = coreOverload && lamp.x >= coreOverload.startX - 80;
+    const bMult = escapeMode ? emergencyPulse : lamp.brightness;
+    if (bMult <= 0.04) continue;
+
+    let rgb = `${lampR}, ${lampG}, ${lampB}`;
+    let alpha = (isEmerg ? 0.24 : 0.20) * bMult;
+    let hw = isEmerg ? 145 : 210;
+    if (escapeMode || (inArena && overloadActive)) {
+      rgb = "242, 46, 52";
+      alpha = 0.26 * (inArena && overloadActive ? overloadPulse : emergencyPulse);
+      hw = 185;
+    } else if (inArena && isCoreStabilized()) {
+      rgb = "92, 234, 240";
+      alpha = 0.21;
+    }
+    reflections.push({ x: lamp.x, hw, rgb, alpha });
+  }
+
+  // 2) Диагональные и янтарные объёмные лучи (в точке падения на пол)
+  if (!escapeMode && Array.isArray(currentLevel.volumetricShafts)) {
+    for (const sh of currentLevel.volumetricShafts) {
+      const hitX = sh.x + sh.slant;
+      if (hitX < viewLeft || hitX > viewRight) continue;
+      const ug = Math.max(0, Math.min(1, (getFloorOffsetY(sh.x) - 35) / 75));
+      const fade = sh.underground ? 0.72 : (1.0 - ug * 0.58);
+      if (fade <= 0.05) continue;
+      const p = sh.corePulse ? (overloadActive ? overloadPulse : 0.35) : 1.0;
+      reflections.push({
+        x: hitX,
+        hw: sh.width * 0.92,
+        rgb: sh.rgb,
+        alpha: sh.alpha * 1.45 * fade * p,
+      });
+    }
+  }
+
+  // 3) Аварийные красные рефлексы в Sector 11
+  if (isEmerg && Array.isArray(currentLevel.emergencyBeacons)) {
+    for (let i = 0; i < currentLevel.emergencyBeacons.length; i++) {
+      const bx = currentLevel.emergencyBeacons[i];
+      if (bx < viewLeft || bx > viewRight) continue;
+      const wave = overloadActive
+        ? (0.55 + 0.45 * Math.sin(time * 4.2 + i * 0.85))
+        : (0.40 + 0.60 * Math.pow(0.5 + 0.5 * Math.sin(time * 2.15 + i * 1.6), 1.6));
+      reflections.push({
+        x: bx,
+        hw: 155,
+        rgb: "238, 36, 46",
+        alpha: (overloadActive ? 0.28 : 0.19) * wave,
+      });
+    }
+  }
+
+  // 4) Сканеры патрульных дронов (отблеск только в открытой точке касания пола, не сквозь укрытия)
+  for (const d of drones) {
+    if (d.aimX < viewLeft || d.aimX > viewRight) continue;
+    const lens = getDroneLensPos(d);
+    const aimGy = getGroundY(d.aimX);
+    const centerHit = escapeMode
+      ? { x: d.aimX, y: aimGy, hitCrate: false }
+      : castRayAgainstCrates(lens.x, lens.y, d.aimX, aimGy);
+    if (centerHit.hitCrate) continue;
+    const rgb = d.state === "SUSPICIOUS" ? "242, 194, 76" : "250, 42, 42";
+    const alpha = d.state === "ALERT" || escapeMode ? 0.36 : 0.25;
+    reflections.push({ x: centerHit.x, hw: d.coneW * 0.66, rgb, alpha });
+  }
+
+  // 5) Конусы стационарных камер наблюдения
+  for (const cam of securityCameras) {
+    if (cam.disabledTimer > 0) continue;
+    const dy = Math.sin(cam.angle);
+    if (dy <= 0.05) continue;
+    const dx = Math.cos(cam.angle);
+    const estGy = getGroundY(cam.x + dx * 220);
+    const dist = Math.min(cam.range, Math.max(30, (estGy - cam.y) / dy));
+    const gx = cam.x + dx * dist;
+    if (gx < viewLeft || gx > viewRight) continue;
+    const hit = escapeMode
+      ? { x: gx, y: getGroundY(gx), hitCrate: false }
+      : castRayAgainstCrates(cam.x, cam.y, gx, getGroundY(gx));
+    if (hit.hitCrate) continue;
+    const isRed = cam.seeingPlayer || escapeMode;
+    reflections.push({
+      x: hit.x,
+      hw: 125,
+      rgb: isRed ? "255, 42, 42" : "238, 172, 54",
+      alpha: cam.seeingPlayer ? 0.34 : 0.22,
+    });
+  }
+
+  // 6) Прожектор ИИ-надзирателя в Зале Ядра
+  if (overloadActive && coreOverload) {
+    const ovHit = castRayAgainstShields(
+      coreOverload.overseerX,
+      coreOverload.overseerY,
+      coreOverload.aimX,
+      getGroundY(coreOverload.aimX)
+    );
+    if (!ovHit.hitShield) {
+      reflections.push({
+        x: ovHit.x,
+        hw: coreOverload.coneW * 0.72,
+        rgb: "255, 34, 84",
+        alpha: 0.40 * overloadPulse,
+      });
+    }
+  }
+
+  // 7) Оптика SV-09 и активные лазерные барьеры
+  if (!player.inTunnel && !player.hiding) {
+    reflections.push({
+      x: player.x + player.facing * 24,
+      hw: 86,
+      rgb: player.boosting ? "180, 224, 245" : "92, 234, 242",
+      alpha: 0.16,
+    });
+  }
+  for (const lg of laserGates) {
+    if (lg.power <= 0.05) continue;
+    if (lg.x < viewLeft || lg.x > viewRight) continue;
+    reflections.push({
+      x: lg.x,
+      hw: 120,
+      rgb: `${Math.round(lg.rgb.r * 255)}, ${Math.round(lg.rgb.g * 255)}, ${Math.round(lg.rgb.b * 255)}`,
+      alpha: 0.28 * lg.power,
+    });
+  }
+
+  if (reflections.length === 0) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+
+  for (let sIdx = 0; sIdx < pts.length - 1; sIdx++) {
+    const a = pts[sIdx];
+    const b = pts[sIdx + 1];
+    if (b.x < viewLeft || a.x > viewRight) continue;
+
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const segLen = Math.hypot(dx, dy);
+    if (segLen < 1) continue;
+    const segAngle = Math.atan2(dy, dx);
+    const cosA = dx / segLen;
+    const sinA = dy / segLen;
+
+    ctx.save();
+    ctx.translate(a.x, BASE_GROUND_Y + a.y);
+    ctx.rotate(segAngle);
+    ctx.beginPath();
+    ctx.rect(-2, -3, segLen + 4, 42);
+    ctx.clip();
+
+    for (let rIdx = 0; rIdx < reflections.length; rIdx++) {
+      const ref = reflections[rIdx];
+      // Проекция точки на текущий сегмент пола/рампы
+      const rx = ref.x - a.x;
+      const ry = getGroundY(ref.x) - (BASE_GROUND_Y + a.y);
+      const localX = rx * cosA + ry * sinA;
+      if (localX + ref.hw < -20 || localX - ref.hw > segLen + 20) continue;
+
+      // Размытый маслянистый блик по поверхности бетона
+      const rad = ref.hw;
+      ctx.save();
+      ctx.translate(localX, 5);
+      ctx.scale(1, 0.22);
+      const sheen = ctx.createRadialGradient(0, 0, rad * 0.06, 0, 0, rad);
+      sheen.addColorStop(0, `rgba(${ref.rgb}, ${(ref.alpha * 0.92).toFixed(3)})`);
+      sheen.addColorStop(0.42, `rgba(${ref.rgb}, ${(ref.alpha * 0.42).toFixed(3)})`);
+      sheen.addColorStop(1, `rgba(${ref.rgb}, 0)`);
+      ctx.fillStyle = sheen;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Острая тонкая влажная кромка вдоль верхней плоскости бетона (эффект сырого/маслянистого пола)
+      const edgeGrad = ctx.createLinearGradient(localX - rad * 0.78, 0, localX + rad * 0.78, 0);
+      edgeGrad.addColorStop(0, `rgba(${ref.rgb}, 0)`);
+      edgeGrad.addColorStop(0.32, `rgba(${ref.rgb}, ${(ref.alpha * 0.55).toFixed(3)})`);
+      edgeGrad.addColorStop(0.50, `rgba(255, 255, 255, ${(ref.alpha * 0.44).toFixed(3)})`);
+      edgeGrad.addColorStop(0.68, `rgba(${ref.rgb}, ${(ref.alpha * 0.55).toFixed(3)})`);
+      edgeGrad.addColorStop(1, `rgba(${ref.rgb}, 0)`);
+      ctx.fillStyle = edgeGrad;
+      ctx.fillRect(localX - rad * 0.78, -1, rad * 1.56, 3.2);
+
+      // Прерывистые микро-полосы влажных луж на бетоне (детерминированная фактура шероховатости)
+      const streakBase = Math.floor((ref.x - rad * 0.65) / 54) * 54;
+      for (let wx = streakBase; wx <= ref.x + rad * 0.65; wx += 54) {
+        const hash = Math.abs(Math.sin(wx * 0.071 + sIdx * 2.3));
+        if (hash < 0.36) continue;
+        const distNorm = Math.abs(wx - ref.x) / Math.max(1, rad * 0.72);
+        if (distNorm >= 1) continue;
+        const lx = (wx - a.x) * cosA + (getGroundY(wx) - (BASE_GROUND_Y + a.y)) * sinA;
+        const sw = 18 + hash * 28;
+        const sy = 5 + (hash * 14);
+        const sa = (1 - distNorm) * ref.alpha * 0.45;
+        ctx.fillStyle = `rgba(${ref.rgb}, ${sa.toFixed(3)})`;
+        ctx.fillRect(lx - sw * 0.5, sy, sw, 2.2);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+// --- Этап 2: Объёмные лучи (Diagonal God-Rays, Amber Backlight & Emergency Fluorescents) ---
+function drawVolumetricShafts(glActive) {
+  if (glActive && renderMode !== 0) return;
+  const shafts = currentLevel.volumetricShafts;
+  if (!Array.isArray(shafts) || shafts.length === 0) return;
+
+  const theme = currentLevel.lightingTheme;
+  const overloadActive = isCoreOverloadActive();
+  const overloadPulse = overloadActive
+    ? (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(time * (coreOverload && coreOverload.temp > 75 ? 5.6 : 3.2))))
+    : 1.0;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+
+  for (let sIdx = 0; sIdx < shafts.length; sIdx++) {
+    const sh = shafts[sIdx];
+    const minX = Math.min(sh.x, sh.x + sh.slant) - sh.width;
+    const maxX = Math.max(sh.x, sh.x + sh.slant) + sh.width;
+    if (maxX < cameraX - 180 || minX > cameraX + canvas.width + 180) continue;
+
+    const topY = getCeilingY(sh.x) - 18;
+    const botX = sh.x + sh.slant;
+    const botY = getGroundY(botX);
+    const ug = Math.max(0, Math.min(1, (getFloorOffsetY(sh.x) - 35) / 75));
+    const ugFade = sh.underground ? 0.78 : (1.0 - ug * 0.52);
+    if (ugFade <= 0.04) continue;
+
+    // Лёгкое живое дыхание светового объёма (не мерцание, а плавный дрейф пыли в луче)
+    const drift = 0.90 + 0.10 * Math.sin(time * 0.65 + sIdx * 1.7);
+    let alpha = sh.alpha * ugFade * drift;
+    let rgb = sh.rgb;
+    if (escapeMode) {
+      rgb = "228, 42, 48";
+      alpha *= 0.68 + 0.32 * (0.5 + 0.5 * Math.sin(time * 6.5));
+    } else if (sh.corePulse) {
+      alpha *= overloadActive ? (1.15 * overloadPulse) : 0.32;
+    } else if (theme === "emergency_corridor" && overloadActive) {
+      alpha *= (0.72 + 0.28 * overloadPulse);
+    }
+
+    const topHalf = sh.width * 0.38;
+    const botHalf = sh.width * 0.76;
+
+    // 4 концентрических слоя с Гауссовым спадом ширины — полностью мягкие, без жёстких боковых граней
+    const layers = [
+      { wScale: 1.75, aScale: 0.24 },
+      { wScale: 1.32, aScale: 0.36 },
+      { wScale: 0.92, aScale: 0.44 },
+      { wScale: 0.52, aScale: 0.38 },
+    ];
+    for (let li = 0; li < layers.length; li++) {
+      const ws = layers[li].wScale;
+      const la = alpha * layers[li].aScale;
+      const g = ctx.createLinearGradient(sh.x, topY, botX, botY);
+      g.addColorStop(0, `rgba(${rgb}, ${(la * 0.95).toFixed(3)})`);
+      g.addColorStop(0.52, `rgba(${rgb}, ${(la * 0.48).toFixed(3)})`);
+      g.addColorStop(0.86, `rgba(${rgb}, ${(la * 0.14).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+
+      const bl = botX - botHalf * ws;
+      const br = botX + botHalf * ws;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sh.x - topHalf * ws, topY);
+      ctx.lineTo(sh.x + topHalf * ws, topY);
+      ctx.lineTo(br, getGroundY(br));
+      ctx.lineTo(bl, getGroundY(bl));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // В Sector 10: тёмные прорези теней от вертикальных балок-переплётов проёма, режущие янтарный луч
+    if (sh.mullionBars && !escapeMode) {
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      const barGrad = ctx.createLinearGradient(sh.x, topY, botX, botY);
+      barGrad.addColorStop(0, "rgba(7, 10, 13, 0.34)");
+      barGrad.addColorStop(0.7, "rgba(7, 10, 13, 0.14)");
+      barGrad.addColorStop(1, "rgba(7, 10, 13, 0)");
+      ctx.fillStyle = barGrad;
+      for (const frac of [-0.28, 0.24]) {
+        const tx = sh.x + topHalf * frac;
+        const bx = botX + botHalf * frac;
+        ctx.beginPath();
+        ctx.moveTo(tx - 9, topY);
+        ctx.lineTo(tx + 9, topY);
+        ctx.lineTo(bx + 16, botY);
+        ctx.lineTo(bx - 16, botY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Сектор 11: агрессивные красные аварийные настенные рефлексы (мягкая пульсация при Core Overload)
+  if (theme === "emergency_corridor" && Array.isArray(currentLevel.emergencyBeacons)) {
+    for (let i = 0; i < currentLevel.emergencyBeacons.length; i++) {
+      const bx = currentLevel.emergencyBeacons[i];
+      if (bx < cameraX - 240 || bx > cameraX + canvas.width + 240) continue;
+      const bGy = getGroundY(bx);
+      const by = bGy - 205;
+      const wave = overloadActive
+        ? (0.55 + 0.45 * Math.sin(time * 4.2 + i * 0.85))
+        : (0.40 + 0.60 * Math.pow(0.5 + 0.5 * Math.sin(time * 2.15 + i * 1.6), 1.6));
+      const rRad = overloadActive ? 210 : 165;
+      const wash = ctx.createRadialGradient(bx, by, 6, bx, by, rRad);
+      wash.addColorStop(0, `rgba(255, 42, 52, ${((overloadActive ? 0.26 : 0.18) * wave).toFixed(3)})`);
+      wash.addColorStop(0.45, `rgba(220, 24, 38, ${((overloadActive ? 0.12 : 0.08) * wave).toFixed(3)})`);
+      wash.addColorStop(1, "rgba(220, 24, 38, 0)");
+      ctx.fillStyle = wash;
+      ctx.beginPath();
+      ctx.arc(bx, by, rRad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Сам компактный корпус аварийного маяка на стене
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#14191f";
+      ctx.fillRect(bx - 8, by - 5, 16, 10);
+      ctx.fillStyle = `rgba(255, 58, 62, ${(0.45 + 0.55 * wave).toFixed(3)})`;
+      ctx.fillRect(bx - 5, by - 2.5, 10, 5);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+// --- Этап 2: Объёмный провисающий кабель (Catenary Curve: тень на стене + тёмная основа + блик сверху) ---
+function drawCatenaryCable(x1, y1, x2, y2, opts = {}) {
+  const sag = opts.sag !== undefined ? opts.sag : Math.min(72, Math.max(18, Math.hypot(x2 - x1, y2 - y1) * 0.14));
+  const thickness = opts.thickness !== undefined ? opts.thickness : 4.2;
+  const ctrlX = (x1 + x2) * 0.5 + (opts.biasX || 0);
+  const ctrlY = Math.max(y1, y2) + sag;
+  const highlightColor = opts.highlight || "rgba(148, 186, 206, 0.34)";
+  const baseColor = opts.base || "#10151b";
+  const accentColor = opts.accent || null;
+  const showShadow = opts.shadow !== false;
+  const showGrommets = opts.grommets !== false;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // 1) Мягкая тень кабеля на задней стене
+  if (showShadow) {
+    ctx.strokeStyle = "rgba(3, 5, 8, 0.52)";
+    ctx.lineWidth = thickness + 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 2, y1 + 4);
+    ctx.quadraticCurveTo(ctrlX + 4, ctrlY + 8, x2 + 2, y2 + 4);
+    ctx.stroke();
+  }
+
+  // 2) Тёмная объёмная резиновая основа кабеля
+  ctx.strokeStyle = baseColor;
+  ctx.lineWidth = thickness;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, x2, y2);
+  ctx.stroke();
+
+  // 3) Опциональная сигнальная жила/оплётка (для диегетической связи щитка и камеры)
+  if (accentColor) {
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = Math.max(1.2, thickness * 0.36);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 - 0.3);
+    ctx.quadraticCurveTo(ctrlX, ctrlY - 0.3, x2, y2 - 0.3);
+    ctx.stroke();
+  }
+
+  // 4) Тонкий верхний спекулярный блик по цилиндрическому профилю кабеля
+  ctx.strokeStyle = highlightColor;
+  ctx.lineWidth = Math.max(1.0, thickness * 0.26);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1 - thickness * 0.28);
+  ctx.quadraticCurveTo(ctrlX, ctrlY - thickness * 0.28, x2, y2 - thickness * 0.28);
+  ctx.stroke();
+
+  // 5) Металлические зажимы-муфты в точках крепления
+  if (showGrommets) {
+    ctx.fillStyle = "#26323c";
+    ctx.fillRect(x1 - 4, y1 - 3, 8, 6);
+    ctx.fillRect(x2 - 4, y2 - 3, 8, 6);
+    ctx.fillStyle = "rgba(165, 202, 222, 0.32)";
+    ctx.fillRect(x1 - 4, y1 - 3, 8, 1.5);
+    ctx.fillRect(x2 - 4, y2 - 3, 8, 1.5);
+  }
+
+  ctx.restore();
+}
+
+// --- Этап 2: Объёмный шум/пыль и мягкое затухание у пола внутри конусов сканеров ---
+function drawVolumetricBeamInterior(originX, originY, targetX, targetY, hits, rgb, intensity, scrollSpeed = 24) {
+  if (!hits || hits.length < 2) return;
+  if (!beamNoisePattern && beamNoiseCanvas) {
+    beamNoisePattern = ctx.createPattern(beamNoiseCanvas, "repeat");
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  for (let i = 0; i < hits.length; i++) {
+    ctx.lineTo(hits[i].x, hits[i].y);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  // 1) Лёгкий объёмный шум/пыль, медленно дрейфующий вдоль луча
+  if (beamNoisePattern) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = Math.min(0.28, 0.16 * intensity);
+    const shiftX = Math.sin(time * 0.42 + originX * 0.01) * 28;
+    const shiftY = (time * scrollSpeed) % 128;
+    ctx.translate(shiftX, shiftY);
+    ctx.fillStyle = beamNoisePattern;
+    const minX = Math.min(originX, targetX) - 340;
+    const minY = Math.min(originY, targetY) - 60;
+    ctx.fillRect(minX - shiftX, minY - shiftY, 760, 620);
+    ctx.restore();
+  }
+
+  // 2) Мягкая центральная ось-ядро луча (чтобы края конуса ощущались объёмными, а не плоским треугольником)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const axisGrad = ctx.createLinearGradient(originX, originY, targetX, targetY);
+  axisGrad.addColorStop(0, `rgba(${rgb}, ${(0.22 * intensity).toFixed(3)})`);
+  axisGrad.addColorStop(0.65, `rgba(${rgb}, ${(0.09 * intensity).toFixed(3)})`);
+  axisGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.strokeStyle = axisGrad;
+  ctx.lineWidth = 34;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(targetX, targetY);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Мягкое затухание и рассеянный туманный отблеск у самой поверхности пола
+  const baseGy = getGroundY(targetX);
+  const floorHaze = ctx.createLinearGradient(targetX, baseGy - 48, targetX, baseGy + 8);
+  floorHaze.addColorStop(0, `rgba(${rgb}, 0)`);
+  floorHaze.addColorStop(0.72, `rgba(${rgb}, ${(0.11 * intensity).toFixed(3)})`);
+  floorHaze.addColorStop(1, `rgba(${rgb}, ${(0.04 * intensity).toFixed(3)})`);
+  ctx.fillStyle = floorHaze;
+  ctx.fillRect(targetX - 360, baseGy - 52, 720, 66);
+
+  ctx.restore();
+}
+
 function drawLamps(glActive) {
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
+  const overloadActive = isCoreOverloadActive();
+  const overloadPulse = overloadActive
+    ? (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(time * (coreOverload && coreOverload.temp > 75 ? 5.6 : 3.2))))
+    : 1.0;
   const coneRGB = currentLevel.lampConeRGB;
   const dustRGB = currentLevel.dustRGB;
   const tubeTint = currentLevel.lampTubeTint;
+  const isEmergCorridor = currentLevel.lightingTheme === "emergency_corridor";
 
   for (let idx = 0; idx < lamps.length; idx++) {
     const lamp = lamps[idx];
@@ -6296,9 +7213,9 @@ function drawLamps(glActive) {
     const lampGy = getGroundY(lx);
     const ceilY = getCeilingY(lx);
     const lampTopY = ceilY - 42;
-    const baseFlicker = 0.88 + Math.sin(time * 5 + lx) * 0.06;
     const faultMult = escapeMode ? 1.0 : lamp.brightness;
-    const intensity = escapeMode ? emergencyPulse : baseFlicker * faultMult;
+    const overloadDim = (isEmergCorridor && overloadActive) ? (0.76 + 0.24 * overloadPulse) : 1.0;
+    const intensity = (escapeMode ? emergencyPulse : faultMult) * overloadDim;
 
     if (!glActive) {
       if (isReady("lamp")) {
@@ -6320,8 +7237,8 @@ function drawLamps(glActive) {
       ctx.fillRect(lx - 54, lampTopY + 42, 108, 16);
 
       const darkPool = ctx.createRadialGradient(lx, lampGy - 12, 18, lx, lampGy - 12, 145);
-      darkPool.addColorStop(0, "rgba(3, 5, 9, 0.64)");
-      darkPool.addColorStop(0.68, "rgba(4, 7, 12, 0.36)");
+      darkPool.addColorStop(0, "rgba(3, 5, 9, 0.72)");
+      darkPool.addColorStop(0.68, "rgba(4, 7, 12, 0.42)");
       darkPool.addColorStop(1, "rgba(4, 7, 12, 0)");
       ctx.fillStyle = darkPool;
       ctx.fillRect(lx - 150, lampGy - 155, 300, 165);
@@ -6329,51 +7246,86 @@ function drawLamps(glActive) {
       ctx.fillStyle = "rgba(8, 12, 16, 0.78)";
       ctx.fillRect(lx - 54, lampTopY + 42, 108, 16);
     } else if (tubeTint) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.25, Math.min(1, intensity));
       ctx.fillStyle = tubeTint;
       ctx.fillRect(lx - 54, lampTopY + 44, 108, 12);
+      ctx.restore();
     }
 
     if (!escapeMode && lamp.isDark) continue;
 
     const inArena = coreOverload && lx >= coreOverload.startX - 80;
     const coneTopY = lampTopY + 24;
-    const cone = ctx.createRadialGradient(lx, coneTopY + 3, 10, lx, coneTopY + 208, 330);
-    if (escapeMode || (inArena && isCoreOverloadActive())) {
-      cone.addColorStop(0, `rgba(235, 36, 46, ${0.22 * (inArena ? emergencyPulse : intensity)})`);
+    const spreadHalf = isEmergCorridor ? 132 : 228;
+    const cone = ctx.createRadialGradient(lx, coneTopY + 3, 10, lx, coneTopY + 215, isEmergCorridor ? 280 : 340);
+    if (escapeMode || (inArena && overloadActive)) {
+      const a = 0.22 * (inArena && overloadActive ? overloadPulse : intensity);
+      cone.addColorStop(0, `rgba(235, 36, 46, ${a.toFixed(3)})`);
+      cone.addColorStop(0.68, `rgba(235, 36, 46, ${(a * 0.28).toFixed(3)})`);
       cone.addColorStop(1, "rgba(235, 36, 46, 0)");
     } else if (inArena && isCoreStabilized()) {
-      cone.addColorStop(0, `rgba(92, 234, 234, ${0.16 * intensity})`);
+      cone.addColorStop(0, `rgba(92, 234, 234, ${(0.16 * intensity).toFixed(3)})`);
       cone.addColorStop(1, "rgba(92, 234, 234, 0)");
     } else {
-      cone.addColorStop(0, `rgba(${coneRGB}, ${0.15 * intensity})`);
+      const topA = (isEmergCorridor ? 0.17 : 0.14) * intensity;
+      cone.addColorStop(0, `rgba(${coneRGB}, ${topA.toFixed(3)})`);
+      cone.addColorStop(0.65, `rgba(${coneRGB}, ${(topA * 0.28).toFixed(3)})`);
       cone.addColorStop(1, `rgba(${coneRGB}, 0)`);
     }
     ctx.fillStyle = cone;
     ctx.beginPath();
-    ctx.moveTo(lx - 42, coneTopY);
-    ctx.lineTo(lx + 42, coneTopY);
-    ctx.lineTo(lx + 240, getGroundY(lx + 240));
-    ctx.lineTo(lx - 240, getGroundY(lx - 240));
+    ctx.moveTo(lx - (isEmergCorridor ? 34 : 42), coneTopY);
+    ctx.lineTo(lx + (isEmergCorridor ? 34 : 42), coneTopY);
+    ctx.lineTo(lx + spreadHalf, getGroundY(lx + spreadHalf));
+    ctx.lineTo(lx - spreadHalf, getGroundY(lx - spreadHalf));
     ctx.closePath();
     ctx.fill();
   }
 
-  // Пылинки, медленно дрейфующие внутри световых конусов
+  // Пылинки, медленно дрейфующие внутри световых конусов и диагональных объёмных лучей
   for (const m of dustMotes) {
+    if (m.x < cameraX - 40 || m.x > cameraX + canvas.width + 40) continue;
+    if (m.shaftRef) {
+      if (glActive && renderMode !== 0) continue;
+      const sh = m.shaftRef;
+      const ug = Math.max(0, Math.min(1, (getFloorOffsetY(sh.x) - 35) / 75));
+      const ugFade = sh.underground ? 0.72 : (1.0 - ug * 0.55);
+      if (ugFade <= 0.05) continue;
+      const mTop = getCeilingY(sh.x) - 10;
+      const mBot = getGroundY(m.x);
+      const span = Math.max(80, mBot - mTop);
+      const frac = Math.max(0, Math.min(1, (m.y - mTop) / span));
+      const cx = sh.x + sh.slant * frac;
+      const halfW = sh.width * (0.45 + frac * 0.35);
+      const dist = Math.abs(m.x - cx);
+      if (dist > halfW) continue;
+      const edgeFade = 1 - dist / halfW;
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 2.4 + m.phase);
+      const alpha = (0.14 + 0.30 * edgeFade) * ugFade * twinkle;
+      ctx.fillStyle = escapeMode
+        ? `rgba(255, 118, 110, ${alpha.toFixed(3)})`
+        : `rgba(${sh.rgb}, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+
     const lampAlpha = escapeMode ? emergencyPulse : (m.lampRef ? m.lampRef.brightness : 1);
     if (lampAlpha <= 0.02) continue;
     const mTop = getCeilingY(m.lampX) - 18;
     const mBot = getGroundY(m.x);
     const span = Math.max(80, mBot - mTop);
     const frac = Math.max(0, Math.min(1, (m.y - mTop) / span));
-    const halfW = 42 + frac * 198;
+    const halfW = (isEmergCorridor ? 34 : 42) + frac * (isEmergCorridor ? 102 : 190);
     const dist = Math.abs(m.x - m.lampX);
     if (dist > halfW) continue;
     const edgeFade = 1 - dist / halfW;
     const alpha = (0.12 + 0.24 * edgeFade) * lampAlpha;
     ctx.fillStyle = escapeMode
-      ? `rgba(255, 120, 110, ${alpha})`
-      : `rgba(${dustRGB}, ${alpha})`;
+      ? `rgba(255, 120, 110, ${alpha.toFixed(3)})`
+      : `rgba(${dustRGB}, ${alpha.toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
     ctx.fill();
@@ -6906,7 +7858,6 @@ function drawPlayer(glActive) {
   const pGy = getGroundY(player.x);
   const pAnim = getPlayerRenderFrame(false);
   const bob = !pAnim.usesSheet && Math.abs(player.vx) > 15 ? Math.sin(time * 16) * 3 : 0;
-  const accelLean = player.isHacking ? 0 : (player.vx / 275) * 0.045;
   const drawH = pAnim.drawH;
 
   if (!glActive) {
@@ -6917,7 +7868,7 @@ function drawPlayer(glActive) {
       ctx.globalAlpha = Math.sin(time * 38) > -0.25 ? 1.0 : 0.42;
     }
     ctx.translate(player.x, pGy + bob);
-    ctx.rotate(player.angle + accelLean);
+    ctx.rotate(player.angle + (player.tiltAngle || 0));
     ctx.scale(player.facing, 1);
 
     if (isReady(pAnim.key)) {
@@ -7006,8 +7957,10 @@ function drawDrones(glActive) {
     }
 
     const beamGrad = ctx.createLinearGradient(lens.x, lens.y, d.aimX, aimGy);
-    beamGrad.addColorStop(0, `rgba(${rgb}, ${topAlpha})`);
-    beamGrad.addColorStop(1, `rgba(${rgb}, ${botAlpha})`);
+    beamGrad.addColorStop(0, `rgba(${rgb}, ${topAlpha.toFixed(3)})`);
+    beamGrad.addColorStop(0.55, `rgba(${rgb}, ${(topAlpha * 0.42).toFixed(3)})`);
+    beamGrad.addColorStop(0.88, `rgba(${rgb}, ${(botAlpha * 1.15).toFixed(3)})`);
+    beamGrad.addColorStop(1, `rgba(${rgb}, ${(botAlpha * 0.35).toFixed(3)})`);
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
     ctx.moveTo(lens.x, lens.y);
@@ -7016,6 +7969,18 @@ function drawDrones(glActive) {
     }
     ctx.closePath();
     ctx.fill();
+
+    // Объёмная пыль/шум внутри конуса сканера и мягкое затухание у пола
+    drawVolumetricBeamInterior(
+      lens.x,
+      lens.y,
+      d.aimX,
+      aimGy,
+      hits,
+      rgb,
+      d.state === "ALERT" || escapeMode ? 1.25 : 0.92,
+      26
+    );
 
     // Визуальные полосы термоскана в EMERGENCY ESCAPE
     if (escapeMode) {
@@ -7104,26 +8069,37 @@ function drawForegroundParallax() {
   const endIdx = Math.ceil((shift + canvas.width + 260) / beamSpacing);
 
   ctx.save();
-  // Провисающие потолочные кабели (темные силуэты, закреплены на балках)
-  ctx.strokeStyle = "rgba(5, 8, 11, 0.88)";
+  // Провисающие потолочные кабели (объёмная catenary-кривая с тонким верхним бликом)
+  const fgRim = escapeMode
+    ? "rgba(215, 58, 54, 0.24)"
+    : (currentLevel.lightingTheme === "amber_industrial"
+      ? "rgba(225, 152, 72, 0.22)"
+      : (currentLevel.lightingTheme === "emergency_corridor"
+        ? "rgba(228, 64, 72, 0.22)"
+        : "rgba(116, 178, 200, 0.20)"));
   for (let i = startIdx - 1; i <= endIdx; i++) {
     const x1 = i * beamSpacing + beamOffset + 23 - shift;
     const x2 = (i + 1) * beamSpacing + beamOffset + 23 - shift;
-    const midX = (x1 + x2) * 0.5;
-    const sag1 = 44 + ((Math.abs(i * 37) % 3) * 14);
-    const sag2 = sag1 + 18;
+    const sag1 = 46 + ((Math.abs(i * 37) % 3) * 14);
+    const sag2 = sag1 + 19;
 
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x1, -6);
-    ctx.quadraticCurveTo(midX, sag1, x2, -6);
-    ctx.stroke();
-
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(x1 + 26, -4);
-    ctx.quadraticCurveTo(midX - 40, sag2, x2 - 22, -4);
-    ctx.stroke();
+    drawCatenaryCable(x1, -6, x2, -6, {
+      sag: sag1,
+      thickness: 4.4,
+      base: "rgba(5, 8, 11, 0.90)",
+      highlight: fgRim,
+      shadow: false,
+      grommets: false,
+    });
+    drawCatenaryCable(x1 + 26, -4, x2 - 22, -4, {
+      sag: sag2,
+      biasX: -36,
+      thickness: 2.6,
+      base: "rgba(7, 11, 15, 0.86)",
+      highlight: fgRim,
+      shadow: false,
+      grommets: false,
+    });
   }
 
   // Массивные темные промышленные вертикальные балки на переднем плане
@@ -7139,8 +8115,14 @@ function drawForegroundParallax() {
     ctx.fillStyle = "rgba(11, 16, 21, 0.72)";
     ctx.fillRect(bx + 11, 0, bw - 22, canvas.height);
 
-    // Слабый холодный (или аварийный красный) блик на ребре балки
-    ctx.fillStyle = escapeMode ? "rgba(180, 35, 35, 0.16)" : "rgba(92, 145, 165, 0.13)";
+    // Слабый контрблик на ребре балки в палитре сектора
+    ctx.fillStyle = escapeMode
+      ? "rgba(210, 38, 38, 0.20)"
+      : (currentLevel.lightingTheme === "amber_industrial"
+        ? "rgba(217, 138, 54, 0.17)"
+        : (currentLevel.lightingTheme === "emergency_corridor"
+          ? "rgba(220, 46, 56, 0.18)"
+          : "rgba(92, 162, 184, 0.14)"));
     ctx.fillRect(bx, 0, 2, canvas.height);
     ctx.fillRect(bx + bw - 2, 0, 2, canvas.height);
 
@@ -7312,39 +8294,46 @@ function drawSteamValves() {
       ctx.fill();
     }
 
-    // 3) Плотная слоистая паровая завеса (подсвечена ближайшим WebGL-светом)
+    // 3) Плотная многослойная паровая завеса из процедурных вращающихся спрайтов (без плоских кружков)
     if (sv.density > 0.04) {
       const flicker = sv.isEndTelegraph ? (0.68 + 0.32 * Math.sin(time * 18)) : 1.0;
       const d = sv.density * flicker;
-      const cloudH = 198 * Math.min(1, 0.35 + d * 0.72);
+      const cloudH = 204 * Math.min(1, 0.35 + d * 0.72);
       const halfW = sv.width * 0.54;
 
-      // Базовый вертикальный объём столба пара
-      const colGrad = ctx.createLinearGradient(sv.x, svGy - 6, sv.x, svGy - cloudH - 20);
-      colGrad.addColorStop(0, `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${0.56 * d})`);
-      colGrad.addColorStop(0.55, `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${0.44 * d})`);
-      colGrad.addColorStop(1, `rgba(${tint.r}, ${tint.g}, ${tint.b}, 0)`);
-      ctx.fillStyle = colGrad;
-      ctx.fillRect(sv.x - halfW * 0.85, svGy - cloudH, halfW * 1.7, cloudH - 6);
+      // Мягкая восходящая дымка-подложка у самого сопла (плавно сходит в ноль по краям)
+      const nozzleGrad = ctx.createRadialGradient(sv.x, svGy - 28, 6, sv.x, svGy - 64, halfW * 1.15);
+      nozzleGrad.addColorStop(0, `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${(0.34 * d).toFixed(3)})`);
+      nozzleGrad.addColorStop(0.55, `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${(0.14 * d).toFixed(3)})`);
+      nozzleGrad.addColorStop(1, `rgba(${tint.r}, ${tint.g}, ${tint.b}, 0)`);
+      ctx.fillStyle = nozzleGrad;
+      ctx.fillRect(sv.x - halfW * 1.2, svGy - cloudH * 0.9, halfW * 2.4, cloudH * 0.9);
 
-      // Слоистые клубы пара, поднимающиеся вверх
-      const puffCount = 9;
+      // Многослойные процедурные клубы пара с вращением, расширением, затуханием и локальной подсветкой
+      const puffCount = 10;
       for (let i = 0; i < puffCount; i++) {
-        const cycle = ((time * 0.68 + i / puffCount + vIdx * 0.23) % 1);
-        const py = svGy - 16 - cycle * (cloudH + 10);
-        const px = sv.x + Math.sin(time * 2.1 + i * 1.9 + vIdx) * (halfW * 0.42);
-        const pr = (26 + cycle * 32) * (0.75 + 0.25 * d);
-        const puffAlpha = Math.sin(cycle * Math.PI) * 0.48 * d;
+        const cycle = ((time * 0.58 + i / puffCount + vIdx * 0.23) % 1);
+        const py = svGy - 14 - cycle * (cloudH + 14);
+        const px = sv.x + Math.sin(time * 1.7 + i * 2.1 + vIdx) * (halfW * (0.28 + cycle * 0.26));
+        const pr = (24 + Math.pow(cycle, 0.8) * 42) * (0.78 + 0.22 * d);
+        const env = Math.sin(cycle * Math.PI);
+        const puffAlpha = env * env * 0.56 * d;
         if (puffAlpha <= 0.01) continue;
 
-        const pg = ctx.createRadialGradient(px, py, pr * 0.15, px, py, pr);
-        pg.addColorStop(0, `rgba(${Math.min(255, tint.r + 32)}, ${Math.min(255, tint.g + 32)}, ${Math.min(255, tint.b + 32)}, ${puffAlpha})`);
-        pg.addColorStop(0.65, `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${puffAlpha * 0.52})`);
-        pg.addColorStop(1, `rgba(${tint.r}, ${tint.g}, ${tint.b}, 0)`);
-        ctx.fillStyle = pg;
-        ctx.beginPath();
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
-        ctx.fill();
+        const rot = time * (i % 2 === 0 ? 0.52 : -0.44) + i * 1.4 + vIdx;
+        const pTint = sampleDynamicLightRGB(px, py);
+        drawTintedSteamPuff(
+          ctx,
+          i + vIdx,
+          px,
+          py,
+          pr,
+          rot,
+          Math.min(255, pTint.r + 24),
+          Math.min(255, pTint.g + 24),
+          Math.min(255, pTint.b + 26),
+          puffAlpha
+        );
       }
     }
 
@@ -7632,17 +8621,43 @@ function drawSecurityCameras(glActive) {
 
     ctx.save();
 
-    // 1) Тонкая тёмно-янтарная кабельная линия от щитка до камеры (диегетическая связь)
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = isOff
-      ? "rgba(68, 78, 86, 0.45)"
-      : (isRed ? "rgba(255, 56, 56, 0.72)" : "rgba(218, 152, 46, 0.72)");
-    ctx.beginPath();
-    ctx.moveTo(cam.panelX, panelY - (hasPanelSprite ? panelSize * 0.44 : 18));
-    ctx.lineTo(cam.panelX, conduitY);
-    ctx.lineTo(cam.x, conduitY);
-    ctx.lineTo(cam.x, cam.y - 6);
-    ctx.stroke();
+    // 1) Объёмный провисающий кабель от электрощитка до камеры (catenary curve + тень на стене + верхний блик)
+    const cableStartX = cam.panelX;
+    const cableStartY = panelY - (hasPanelSprite ? panelSize * 0.44 : 18);
+    const cableMidX = cam.panelX + (cam.x - cam.panelX) * 0.22;
+    const cableMidY = conduitY + 14;
+    const cableEndX = cam.x;
+    const cableEndY = cam.y - 6;
+
+    const cableTint = sampleDynamicLightRGB((cam.panelX + cam.x) * 0.5, cableMidY);
+    const cableHighlight = isOff
+      ? `rgba(${Math.round(cableTint.r * 0.65)}, ${Math.round(cableTint.g * 0.72)}, ${Math.round(cableTint.b * 0.80)}, 0.34)`
+      : (isRed
+        ? "rgba(255, 118, 118, 0.62)"
+        : "rgba(242, 186, 98, 0.54)");
+    const cableAccent = isOff
+      ? null
+      : (isRed ? "rgba(235, 42, 42, 0.68)" : "rgba(217, 138, 54, 0.62)");
+
+    // Вертикально-дуговой подъём от щитка к настенному зажиму + провисающий пролёт до камеры
+    drawCatenaryCable(cableStartX, cableStartY, cableMidX, cableMidY, {
+      sag: 16,
+      thickness: 4.2,
+      base: "#0f1419",
+      accent: cableAccent,
+      highlight: cableHighlight,
+      shadow: true,
+      grommets: true,
+    });
+    drawCatenaryCable(cableMidX, cableMidY, cableEndX, cableEndY, {
+      sag: Math.min(58, Math.max(24, Math.abs(cableEndX - cableMidX) * 0.16)),
+      thickness: 4.4,
+      base: "#0f1419",
+      accent: cableAccent,
+      highlight: cableHighlight,
+      shadow: true,
+      grommets: true,
+    });
 
     // 2) Настенный электрощиток (2.5D-спрайт PROP_ControlPanel_sheet в WebGL / 2D-откате, либо старый векторный фолбэк)
     if (hasPanelSprite) {
@@ -7727,9 +8742,12 @@ function drawSecurityCameras(glActive) {
 
       const endX = cam.x + Math.cos(cam.angle) * cam.range;
       const endY = Math.min(getGroundY(endX), cam.y + Math.sin(cam.angle) * cam.range);
+      const coneTopA = cam.seeingPlayer ? 0.50 : 0.34;
       const coneGrad = ctx.createLinearGradient(cam.x, cam.y, endX, endY);
-      coneGrad.addColorStop(0, `rgba(${rgb}, ${cam.seeingPlayer ? 0.50 : 0.34})`);
-      coneGrad.addColorStop(1, `rgba(${rgb}, 0.03)`);
+      coneGrad.addColorStop(0, `rgba(${rgb}, ${coneTopA.toFixed(3)})`);
+      coneGrad.addColorStop(0.58, `rgba(${rgb}, ${(coneTopA * 0.38).toFixed(3)})`);
+      coneGrad.addColorStop(0.88, `rgba(${rgb}, 0.055)`);
+      coneGrad.addColorStop(1, `rgba(${rgb}, 0.01)`);
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
       ctx.moveTo(cam.x, cam.y);
@@ -7737,8 +8755,24 @@ function drawSecurityCameras(glActive) {
       ctx.closePath();
       ctx.fill();
 
-      // Контурные лучи по краям конуса
-      ctx.strokeStyle = `rgba(${rgb}, 0.38)`;
+      // Объёмный шум/пыль и мягкое затухание у пола внутри конуса камеры
+      drawVolumetricBeamInterior(
+        cam.x,
+        cam.y,
+        endX,
+        endY,
+        hits,
+        rgb,
+        cam.seeingPlayer ? 1.18 : 0.84,
+        20
+      );
+
+      // Мягкие контурные лучи по краям конуса
+      const edgeGrad = ctx.createLinearGradient(cam.x, cam.y, endX, endY);
+      edgeGrad.addColorStop(0, `rgba(${rgb}, 0.42)`);
+      edgeGrad.addColorStop(0.8, `rgba(${rgb}, 0.14)`);
+      edgeGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.strokeStyle = edgeGrad;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(cam.x, cam.y);
@@ -7932,15 +8966,27 @@ function drawCoreArenaForeground() {
 
     const pulse = 0.86 + 0.14 * Math.sin(time * 20);
     const beamGrad = ctx.createLinearGradient(ox, oy, coreOverload.aimX, arenaGy);
-    beamGrad.addColorStop(0, `rgba(255, 28, 78, ${(coreOverload.searchlightHit ? 0.68 : 0.54) * pulse})`);
-    beamGrad.addColorStop(0.7, `rgba(235, 24, 68, ${0.26 * pulse})`);
-    beamGrad.addColorStop(1, `rgba(235, 24, 68, ${0.08 * pulse})`);
+    beamGrad.addColorStop(0, `rgba(255, 28, 78, ${((coreOverload.searchlightHit ? 0.68 : 0.54) * pulse).toFixed(3)})`);
+    beamGrad.addColorStop(0.65, `rgba(235, 24, 68, ${(0.24 * pulse).toFixed(3)})`);
+    beamGrad.addColorStop(0.92, `rgba(235, 24, 68, ${(0.08 * pulse).toFixed(3)})`);
+    beamGrad.addColorStop(1, `rgba(235, 24, 68, ${(0.02 * pulse).toFixed(3)})`);
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
     ctx.moveTo(ox, oy);
     for (const h of hits) ctx.lineTo(h.x, h.y);
     ctx.closePath();
     ctx.fill();
+
+    drawVolumetricBeamInterior(
+      ox,
+      oy,
+      coreOverload.aimX,
+      arenaGy,
+      hits,
+      "255, 42, 92",
+      (coreOverload.searchlightHit ? 1.45 : 1.15) * pulse,
+      34
+    );
 
     // Подсветка пола и кромок щитов от прожектора
     ctx.lineCap = "round";
@@ -8074,19 +9120,37 @@ function drawRadioWaves() {
 
 function drawParticles() {
   for (const p of particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    ctx.fill();
+    if (p.x < cameraX - 120 || p.x > cameraX + canvas.width + 120) continue;
+    const lifeFrac = Math.max(0, p.life / p.maxLife);
+    if (p.kind === "steam") {
+      // Плавное появление и растворение процедурного облака пара + подхват ближайшего света
+      const age = 1 - lifeFrac;
+      const env = Math.sin(Math.min(1, age) * Math.PI);
+      const alpha = (p.baseAlpha || 0.32) * Math.pow(env, 0.85);
+      if (alpha <= 0.008) continue;
+      let r = p.tintR, g = p.tintG, b = p.tintB;
+      if (p.dynamicLight || r === undefined) {
+        const l = sampleDynamicLightRGB(p.x, p.y);
+        r = Math.min(255, l.r + 22);
+        g = Math.min(255, l.g + 22);
+        b = Math.min(255, l.b + 24);
+      }
+      drawTintedSteamPuff(ctx, p.spriteIdx || 0, p.x, p.y, p.size, p.rotation || 0, r, g, b, alpha);
+    } else {
+      ctx.globalAlpha = lifeFrac;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 }
 
 function drawOverlay() {
   const vig = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 260, canvas.width / 2, canvas.height / 2, 760);
-  vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(0,0,0,0.65)");
+  vig.addColorStop(0, "rgba(7,10,13,0)");
+  vig.addColorStop(1, "rgba(7,10,13,0.68)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -8279,10 +9343,12 @@ function loop(ts) {
     ctx.save();
     ctx.translate(-cameraX, -cameraY);
     drawFloor(glActive);
+    drawFloorSpecularity(glActive);
     drawTerrainStructure();
     drawNoisyGrates();
     drawTunnels();
     drawDataCores();
+    drawVolumetricShafts(glActive);
     drawLamps(glActive);
     drawDoor(glActive);
     drawStations(glActive);
@@ -8303,16 +9369,18 @@ function loop(ts) {
     drawForegroundParallax();
     drawOverlay();
   } else {
-    // Минимальный бейдж режима отладки в Normal Buffer (и экраны конца игры, если нужно)
+    // Минимальный бейдж режима отладки в Normal Buffer (по верхнему центру, не перекрывает угловой HUD Этапа 1)
     ctx.save();
-    ctx.fillStyle = "rgba(12, 14, 30, 0.78)";
-    ctx.fillRect(14, 14, 290, 28);
+    const dbgW = 290;
+    const dbgX = Math.round((canvas.width - dbgW) * 0.5);
+    ctx.fillStyle = "rgba(12, 14, 30, 0.82)";
+    ctx.fillRect(dbgX, 14, dbgW, 28);
     ctx.strokeStyle = "#8080ff";
-    ctx.strokeRect(14, 14, 290, 28);
+    ctx.strokeRect(dbgX, 14, dbgW, 28);
     ctx.fillStyle = "#c8c8ff";
     ctx.font = "bold 12px Consolas, monospace";
-    ctx.textAlign = "left";
-    ctx.fillText("DEBUG BUFFER: CAMERA-SPACE NORMALS", 24, 32);
+    ctx.textAlign = "center";
+    ctx.fillText("DEBUG BUFFER: CAMERA-SPACE NORMALS", dbgX + dbgW * 0.5, 32);
     ctx.restore();
   }
 
