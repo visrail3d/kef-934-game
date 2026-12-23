@@ -71,6 +71,7 @@ const spriteFiles = {
   wall: "assets/sprites/ENV_BrutalistWall.png",
   wallVar1: "assets/sprites/ENV_BrutalistWall_var1.png",
   wallVar2: "assets/sprites/ENV_BrutalistWall_var2.png",
+  wallConduit: "assets/sprites/ENV_Wall_Conduit.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open.png",
   doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet.png",
@@ -90,6 +91,7 @@ const normalFiles = {
   wall: "assets/sprites/ENV_BrutalistWall_N.png",
   wallVar1: "assets/sprites/ENV_BrutalistWall_var1_N.png",
   wallVar2: "assets/sprites/ENV_BrutalistWall_var2_N.png",
+  wallConduit: "assets/sprites/ENV_Wall_Conduit_N.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed_N.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open_N.png",
   doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet_N.png",
@@ -180,7 +182,7 @@ const LEVELS = [
     skillCheckWidth: 0.20,
     skillCheckSpeed: 1.32,
     sRankTime: 62,
-    wallPattern: ["wall", "wallVar1", "wall", "wallVar2", "wallVar1", "wall", "wallVar2"],
+    wallPattern: ["wall", "wallConduit", "wallVar1", "wallConduit", "wallConduit", "wallVar2", "wall", "wallConduit", "wallVar1"],
     floorPattern: ["floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floor"],
   },
   {
@@ -285,7 +287,7 @@ const LEVELS = [
     skillCheckWidth: 0.18,
     skillCheckSpeed: 1.56,
     sRankTime: 68,
-    wallPattern: ["wallVar1", "wall", "wallVar2", "wall", "wallVar2", "wallVar1", "wall", "wallVar1"],
+    wallPattern: ["wallConduit", "wall", "wallConduit", "wallVar2", "wallVar1", "wallConduit", "wallConduit", "wall"],
     floorPattern: ["floor", "floor", "floorVar1", "floor", "floorVar1", "floorVar1", "floor", "floor", "floorVar1", "floor"],
   },
   {
@@ -417,7 +419,7 @@ const LEVELS = [
     skillCheckWidth: 0.14,
     skillCheckSpeed: 1.72,
     sRankTime: 92,
-    wallPattern: ["wallVar2", "wall", "wallVar1", "wallVar2", "wall", "wallVar1", "wall", "wallVar2", "wallVar1"],
+    wallPattern: ["wallVar2", "wallConduit", "wall", "wallConduit", "wallConduit", "wallVar1", "wall", "wallConduit", "wallVar2"],
     floorPattern: ["floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floorVar1", "floor"],
   },
 ];
@@ -513,7 +515,7 @@ let floorTileKeys = [];
 function buildDeterministicTileArrays(lvl) {
   const wPat = lvl.wallPattern;
   const fPat = lvl.floorPattern;
-  const wallCount = Math.ceil((lvl.worldWidth * 0.65 + 2048) / 512) + 4;
+  const wallCount = Math.ceil((lvl.worldWidth + 1024) / 512) + 4;
   const floorCount = Math.ceil((lvl.worldWidth + 1024) / 256) + 2;
 
   wallTileKeys = new Array(wallCount);

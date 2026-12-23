@@ -1,0 +1,8 @@
+.DS_Store
+._*
+Thumbs.db
+.env
+.env.*
+*.blend
+*.blend[0-9]*
+/renders/
