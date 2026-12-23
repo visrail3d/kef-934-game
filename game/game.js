@@ -72,6 +72,7 @@ const spriteFiles = {
   wallVar1: "assets/sprites/ENV_BrutalistWall_var1.png",
   wallVar2: "assets/sprites/ENV_BrutalistWall_var2.png",
   wallConduit: "assets/sprites/ENV_Wall_Conduit.png",
+  wallOchrePipes: "assets/sprites/ENV_Wall_OchrePipes.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open.png",
   doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet.png",
@@ -92,6 +93,7 @@ const normalFiles = {
   wallVar1: "assets/sprites/ENV_BrutalistWall_var1_N.png",
   wallVar2: "assets/sprites/ENV_BrutalistWall_var2_N.png",
   wallConduit: "assets/sprites/ENV_Wall_Conduit_N.png",
+  wallOchrePipes: "assets/sprites/ENV_Wall_OchrePipes_N.png",
   doorClosed: "assets/sprites/ENV_BlastDoor_closed_N.png",
   doorOpen: "assets/sprites/ENV_BlastDoor_open_N.png",
   doorOpenSheet: "assets/sprites/ENV_BlastDoor_open_sheet_N.png",
@@ -182,7 +184,7 @@ const LEVELS = [
     skillCheckWidth: 0.20,
     skillCheckSpeed: 1.32,
     sRankTime: 62,
-    wallPattern: ["wall", "wallConduit", "wallVar1", "wallConduit", "wallConduit", "wallVar2", "wall", "wallConduit", "wallVar1"],
+    wallPattern: ["wall", "wallOchrePipes", "wallConduit", "wallVar1", "wallOchrePipes", "wallVar2", "wallConduit", "wall", "wallOchrePipes", "wallVar1"],
     floorPattern: ["floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floor", "floorVar1", "floor", "floor"],
   },
   {
@@ -287,7 +289,7 @@ const LEVELS = [
     skillCheckWidth: 0.18,
     skillCheckSpeed: 1.56,
     sRankTime: 68,
-    wallPattern: ["wallConduit", "wall", "wallConduit", "wallVar2", "wallVar1", "wallConduit", "wallConduit", "wall"],
+    wallPattern: ["wallConduit", "wall", "wallOchrePipes", "wallVar2", "wallOchrePipes", "wallConduit", "wallVar1", "wallOchrePipes", "wall"],
     floorPattern: ["floor", "floor", "floorVar1", "floor", "floorVar1", "floorVar1", "floor", "floor", "floorVar1", "floor"],
   },
   {
@@ -419,7 +421,7 @@ const LEVELS = [
     skillCheckWidth: 0.14,
     skillCheckSpeed: 1.72,
     sRankTime: 92,
-    wallPattern: ["wallVar2", "wallConduit", "wall", "wallConduit", "wallConduit", "wallVar1", "wall", "wallConduit", "wallVar2"],
+    wallPattern: ["wallVar2", "wallOchrePipes", "wallConduit", "wall", "wallOchrePipes", "wallVar1", "wallConduit", "wall", "wallOchrePipes", "wallVar2"],
     floorPattern: ["floorVar1", "floor", "floor", "floorVar1", "floor", "floorVar1", "floor", "floorVar1", "floor"],
   },
 ];
