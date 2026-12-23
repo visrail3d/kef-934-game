@@ -1852,6 +1852,95 @@ const AudioEngine = (() => {
     osc.stop(now + 0.105);
   }
 
+  function playBrakeClick() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(135, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.065);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.065, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+
+    if (noiseBuffer) {
+      const grit = actx.createBufferSource();
+      grit.buffer = noiseBuffer;
+      const bp = actx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(980, now);
+      bp.Q.value = 2.0;
+      const ng = actx.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.032, now + 0.005);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      grit.connect(bp);
+      bp.connect(ng);
+      ng.connect(masterGain);
+      grit.start(now, Math.random() * 1.2, 0.06);
+    }
+  }
+
+  function playTunnelBump() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(112, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.08);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.075, now + 0.007);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  function playSkillCue() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    [920, 1280].forEach((freq, idx) => {
+      const t = now + idx * 0.042;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.095, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    });
+  }
+
+  function playPingDeny() {
+    if (!unlocked || muted || !actx) return;
+    const now = actx.currentTime;
+    [270, 210].forEach((freq, idx) => {
+      const t = now + idx * 0.048;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.055, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.055);
+    });
+  }
+
   updateMuteUI();
   return {
     unlock,
@@ -1889,6 +1978,10 @@ const AudioEngine = (() => {
     playDamageImpact,
     playHealPulse,
     playLowHpBeep,
+    playBrakeClick,
+    playTunnelBump,
+    playSkillCue,
+    playPingDeny,
   };
 })();
 
@@ -2158,7 +2251,11 @@ window.addEventListener("keydown", (e) => {
   } else if (gameState === "playing") {
     if (e.code === "Space" && !e.repeat) {
       e.preventDefault();
-      triggerSkillCheckImpulse();
+      if (player && player.inTunnel) {
+        tryExitTunnelHatch();
+      } else {
+        triggerSkillCheckImpulse();
+      }
     }
     if (e.code === "KeyQ" && !e.repeat) {
       e.preventDefault();
@@ -2218,7 +2315,10 @@ let sectorCoresCollected = 0;
 let sectorCoresTotal = 1;
 
 const PING_COOLDOWN = 7.0;
+const PING_MISS_COOLDOWN = 3.0;
 const PING_RADIUS = 520;
+const ALERT_THRESHOLD = 0.38;
+const HATCH_INTERACT_RADIUS = 48;
 const NOISE_RADIUS = 245;
 const NOISE_INTERVAL = 0.45;
 const GRATE_NOISE_INTERVAL = 0.40;
@@ -2408,12 +2508,31 @@ let pingFlashTimer = 0;
 let pingFlashX = 0;
 let pingFlashY = 0;
 let pingUsedInSector = false;
+let dataFlashTimer = 0;
+let dataFlashX = 0;
+let dataFlashY = 0;
 let boostNoiseTimer = 0;
 let grateNoiseTimer = 0.08;
+let brakeDustCooldown = 0;
+let tunnelWallBumpCooldown = 0;
 let radioWaves = [];
+let pingDecoys = [];
+let empArcs = [];
 let thermalWarnTimer = 0;
 let lastPingHudText = "";
 let lastFrameLights = [];
+
+function triggerHudClassPulse(el, cls, durationMs = 450) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  if (el._pulseTimer) clearTimeout(el._pulseTimer);
+  el._pulseTimer = setTimeout(() => {
+    el.classList.remove(cls);
+    el._pulseTimer = null;
+  }, durationMs);
+}
 
 function clearHeldInputs() {
   for (const k of Object.keys(keys)) keys[k] = false;
@@ -2491,10 +2610,10 @@ function recalcCampaignCoreTotal(startIdx) {
 function findNearHatch(x) {
   if (!tunnels) return null;
   for (const t of tunnels) {
-    if (Math.abs(x - t.entryX) <= 38) {
+    if (Math.abs(x - t.entryX) <= HATCH_INTERACT_RADIUS) {
       return { tunnel: t, hatchX: t.entryX, isEntry: true };
     }
-    if (Math.abs(x - t.exitX) <= 38) {
+    if (Math.abs(x - t.exitX) <= HATCH_INTERACT_RADIUS) {
       return { tunnel: t, hatchX: t.exitX, isEntry: false };
     }
   }
@@ -2605,8 +2724,8 @@ function tryExitTunnelHatch() {
   if (gameState !== "playing" || isPaused || !player.inTunnel || !player.activeTunnel || player.tunnelActionLock > 0) return false;
   const t = player.activeTunnel;
   let exitX = null;
-  if (Math.abs(player.x - t.entryX) <= 38) exitX = t.entryX;
-  else if (Math.abs(player.x - t.exitX) <= 38) exitX = t.exitX;
+  if (Math.abs(player.x - t.entryX) <= HATCH_INTERACT_RADIUS) exitX = t.entryX;
+  else if (Math.abs(player.x - t.exitX) <= HATCH_INTERACT_RADIUS) exitX = t.exitX;
   if (exitX === null) return false;
 
   player.inTunnel = false;
@@ -2639,9 +2758,14 @@ function tryToggleTunnelHatch() {
 }
 
 function triggerRadioPing() {
-  if (gameState !== "playing" || isPaused || pingCooldown > 0) return;
+  if (gameState !== "playing" || isPaused) return;
+  if (pingCooldown > 0) {
+    AudioEngine.playPingDeny();
+    triggerHudClassPulse(pingBtn, "ping-shake", 260);
+    triggerHudClassPulse(touchPingBtn, "ping-shake", 260);
+    return;
+  }
 
-  pingCooldown = PING_COOLDOWN;
   pingUsedInSector = true;
   const originX = player.x;
   const originGy = getGroundY(originX);
@@ -2697,6 +2821,7 @@ function triggerRadioPing() {
     }
   }
   if (nearest) {
+    pingCooldown = PING_COOLDOWN;
     nearest.state = "SUSPICIOUS";
     nearest.suspiciousTimer = 2.6;
     nearest.lastSeenX = originX;
@@ -2704,6 +2829,26 @@ function triggerRadioPing() {
     nearest.alertMarkerTimer = 1.25;
     nearest.alertMarkerText = "СИГНАЛ?";
     nearest.alertMarkerColor = "#5ceaea";
+
+    pingDecoys.push({
+      x: originX,
+      y: originGy,
+      life: 2.6,
+      maxLife: 2.6,
+      echoLife: 0.58,
+      echoMaxLife: 0.58,
+      targetDrone: nearest,
+    });
+  } else {
+    pingCooldown = PING_MISS_COOLDOWN;
+    floatingPopups.push({
+      x: originX,
+      y: originGy - (player.hiding ? 92 : 132),
+      text: "НЕТ ЦЕЛЕЙ В РАДИУСЕ",
+      color: "#8fa4b0",
+      life: 1.05,
+      maxLife: 1.05,
+    });
   }
 
   updatePingUI(true);
@@ -3197,9 +3342,14 @@ function loadLevel(index, showTitle = false) {
   pingCooldown = 0;
   pingFlashTimer = 0;
   pingUsedInSector = false;
+  dataFlashTimer = 0;
   boostNoiseTimer = 0.12;
   grateNoiseTimer = 0.08;
+  brakeDustCooldown = 0;
+  tunnelWallBumpCooldown = 0;
   radioWaves = [];
+  pingDecoys = [];
+  empArcs = [];
   thermalWarnTimer = 0;
   gameState = showTitle ? "title" : "playing"; // title | playing | sector_clear | caught | won | sealed
   particles = [];
@@ -3344,7 +3494,9 @@ function damagePlayer(amount, sourceLabel = "", knockbackDir = 0, ignoreInvuln =
 
   if (!ignoreInvuln) {
     player.invulnTimer = 1.4;
+    hitstopTimer = Math.max(hitstopTimer, 0.045);
     AudioEngine.playDamageImpact(amount >= 25);
+    triggerHudClassPulse(hpHudEl, "hp-hit-shake", 300);
   }
 
   if (knockbackDir !== 0 && !player.inTunnel) {
@@ -3450,6 +3602,7 @@ function completeStation(st) {
   hitstopTimer = 0.05; // 50 мс hitstop при завершении взлома
   AudioEngine.playPressureRelease();
   healPlayer(20);
+  triggerHudClassPulse(objectiveEl, "tele-flash", 500);
   const stGy = getGroundY(st.x);
   for (let i = 0; i < 24; i++) {
     spawnParticle(st.x, stGy - 120, (Math.random() - 0.5) * 240, -45 - Math.random() * 150, i % 3 === 0 ? "#ff9e3b" : "#4ade4a", 0.72, 4, 180);
@@ -3804,6 +3957,7 @@ function update(dt) {
     const isEndTelegraph = isActive && phase >= sv.activeDuration - 1.0;
     const isPreTelegraph = !isActive && phase >= sv.cycleTime - 1.0;
 
+    sv.phase = phase;
     sv.isActive = isActive;
     sv.isEndTelegraph = isEndTelegraph;
     sv.isPreTelegraph = isPreTelegraph;
@@ -4032,8 +4186,24 @@ function update(dt) {
     if (w.life <= 0) radioWaves.splice(i, 1);
   }
   if (pingFlashTimer > 0) pingFlashTimer = Math.max(0, pingFlashTimer - dt);
+  if (dataFlashTimer > 0) dataFlashTimer = Math.max(0, dataFlashTimer - dt);
+  if (brakeDustCooldown > 0) brakeDustCooldown = Math.max(0, brakeDustCooldown - dt);
+  if (tunnelWallBumpCooldown > 0) tunnelWallBumpCooldown = Math.max(0, tunnelWallBumpCooldown - dt);
   if (thermalWarnTimer > 0) thermalWarnTimer = Math.max(0, thermalWarnTimer - dt);
   if (player.tunnelActionLock > 0) player.tunnelActionLock = Math.max(0, player.tunnelActionLock - dt);
+
+  for (let i = pingDecoys.length - 1; i >= 0; i--) {
+    const pd = pingDecoys[i];
+    pd.life -= dt;
+    if (pd.echoLife > 0) pd.echoLife = Math.max(0, pd.echoLife - dt);
+    if (pd.life <= 0 || (pd.targetDrone && pd.targetDrone.state === "PATROL" && pd.echoLife <= 0)) {
+      pingDecoys.splice(i, 1);
+    }
+  }
+  for (let i = empArcs.length - 1; i >= 0; i--) {
+    empArcs[i].life -= dt;
+    if (empArcs[i].life <= 0) empArcs.splice(i, 1);
+  }
 
   for (let i = floatingPopups.length - 1; i >= 0; i--) {
     const fp = floatingPopups[i];
@@ -4109,11 +4279,33 @@ function update(dt) {
     let targetVx = 0;
     if (moveLeft) { targetVx = -tunnelSpeed; player.facing = -1; }
     if (moveRight) { targetVx = tunnelSpeed; player.facing = 1; }
-    player.vx += (targetVx - player.vx) * Math.min(1, dt * 13);
-    player.x = Math.max(
-      player.activeTunnel.entryX,
-      Math.min(player.activeTunnel.exitX, player.x + player.vx * dt)
-    );
+    const tunnelRate = targetVx === 0 ? 20 : 13;
+    player.vx += (targetVx - player.vx) * Math.min(1, dt * tunnelRate);
+    const nextTunnelX = player.x + player.vx * dt;
+    if (nextTunnelX < player.activeTunnel.entryX || nextTunnelX > player.activeTunnel.exitX) {
+      const clampedX = Math.max(player.activeTunnel.entryX, Math.min(player.activeTunnel.exitX, nextTunnelX));
+      if (Math.abs(player.vx) > 65 && tunnelWallBumpCooldown <= 0) {
+        tunnelWallBumpCooldown = 0.45;
+        AudioEngine.playTunnelBump();
+        const tGy = getGroundY(clampedX);
+        for (let i = 0; i < 4; i++) {
+          spawnParticle(
+            clampedX,
+            tGy + 38 + (Math.random() - 0.5) * 14,
+            -Math.sign(player.vx) * (25 + Math.random() * 40),
+            (Math.random() - 0.5) * 35,
+            "rgba(140, 196, 212, 0.55)",
+            0.24,
+            1.8,
+            60
+          );
+        }
+      }
+      player.x = clampedX;
+      player.vx = 0;
+    } else {
+      player.x = nextTunnelX;
+    }
   } else {
     player.hiding = crouch;
     let maxSpeed = 275;
@@ -4153,16 +4345,61 @@ function update(dt) {
     let targetVx = 0;
     if (moveLeft) { targetVx = -maxSpeed; player.facing = -1; }
     if (moveRight) { targetVx = maxSpeed; player.facing = 1; }
+    if (player.isHacking && interact && targetVx !== 0) {
+      targetVx *= 0.42;
+    }
 
     // Физика ощущения веса на склонах: в гору ~0.88x, под гору ~1.12x
     const slopeAng = getGroundAngle(player.x);
+    const climbingUphill = targetVx !== 0 && Math.abs(slopeAng) > 0.04 && (targetVx > 0 ? 1 : -1) * slopeAng < 0;
     if (targetVx !== 0 && Math.abs(slopeAng) > 0.04) {
-      const moveDir = targetVx > 0 ? 1 : -1;
-      if (moveDir * slopeAng < 0) targetVx *= 0.88; // подъём вверх
+      if (climbingUphill) targetVx *= 0.88; // подъём вверх
       else targetVx *= 1.12; // спуск вниз
     }
 
-    player.vx += (targetVx - player.vx) * Math.min(1, dt * (player.boosting || escapeMode ? 14 : 12));
+    // Разделённая физика гусениц SV-09: весомый разгон (11/14) vs хлёсткое торможение (22) и реверс (26)
+    const isBraking = targetVx === 0 && Math.abs(player.vx) > 8;
+    const isReversing = targetVx !== 0 && Math.abs(player.vx) > 25 && Math.sign(targetVx) !== Math.sign(player.vx);
+    const moveRate = isReversing
+      ? 26
+      : (isBraking ? 22 : (player.boosting || escapeMode ? 14 : 11));
+
+    if ((isBraking || isReversing) && Math.abs(player.vx) > 220 && brakeDustCooldown <= 0) {
+      brakeDustCooldown = 0.34;
+      AudioEngine.playBrakeClick();
+      const brakeDir = Math.sign(player.vx);
+      const bGy = getGroundY(player.x);
+      for (let i = 0; i < 4; i++) {
+        spawnParticle(
+          player.x + brakeDir * (18 + Math.random() * 10),
+          bGy - 3 - Math.random() * 5,
+          brakeDir * (35 + Math.random() * 55),
+          -18 - Math.random() * 34,
+          i === 0 ? "#ffd18a" : "rgba(182, 206, 220, 0.52)",
+          0.22 + Math.random() * 0.12,
+          2.0,
+          180
+        );
+      }
+    }
+
+    // Искры/пыль тяги гусениц при подъёме по крутой рампе
+    if (climbingUphill && Math.abs(slopeAng) > 0.20 && Math.abs(player.vx) > 85 && Math.random() < dt * 11) {
+      const climbDir = Math.sign(player.vx);
+      const cGy = getGroundY(player.x - climbDir * 18);
+      spawnParticle(
+        player.x - climbDir * (18 + Math.random() * 10),
+        cGy - 3,
+        -climbDir * (40 + Math.random() * 50),
+        -12 - Math.random() * 28,
+        Math.random() < 0.38 ? "#ffb86c" : "rgba(176, 198, 212, 0.45)",
+        0.22 + Math.random() * 0.14,
+        1.8,
+        160
+      );
+    }
+
+    player.vx += (targetVx - player.vx) * Math.min(1, dt * moveRate);
     const prevPlayerX = player.x;
     player.x = Math.max(70, Math.min(door.open ? worldWidth - 90 : door.x - 85, player.x + player.vx * dt));
 
@@ -4241,18 +4478,29 @@ function update(dt) {
     }
   }
 
-  // Автоматический подбор секретных Data Cores (на поверхности или внутри туннеля)
+  // Автоматический подбор секретных Data Cores (с мягким магнитным втягиванием в радиусе 76 px)
   for (const dc of dataCores) {
     if (dc.collected) continue;
     const sameLayer = dc.inTunnel ? player.inTunnel : !player.inTunnel;
+    const dist = Math.abs(player.x - dc.x);
+    if (sameLayer && dist < 76) {
+      dc.x += (player.x - dc.x) * Math.min(1, dt * 14);
+    }
     if (sameLayer && Math.abs(player.x - dc.x) < (dc.inTunnel ? 38 : 42)) {
       dc.collected = true;
       sectorCoresCollected += 1;
       updateDataHUD();
+      triggerHudClassPulse(dataEl, "tele-flash", 480);
       AudioEngine.playDataCorePickup();
 
       const dcGy = getGroundY(dc.x);
       const py = dc.inTunnel ? dcGy + 38 : dcGy - 56;
+      dataFlashTimer = 0.52;
+      dataFlashX = dc.x;
+      dataFlashY = py;
+      hitstopTimer = Math.max(hitstopTimer, 0.035);
+      shake = Math.max(shake, 4.5);
+
       floatingPopups.push({
         x: dc.x,
         y: dc.inTunnel ? dcGy - 22 : py - 24,
@@ -4418,7 +4666,8 @@ function update(dt) {
   if (!player.inTunnel) {
     player.inSteam = false;
     for (const sv of steamValves) {
-      if (sv.isActive && Math.abs(player.x - sv.x) <= sv.width * 0.54) {
+      // Привязка к визуальной плотности пара (sv.density >= 0.42) даёт честный grace-буфер при рассеивании облака
+      if (sv.density >= 0.42 && Math.abs(player.x - sv.x) <= sv.width * 0.56) {
         player.inSteam = true;
         break;
       }
@@ -4518,6 +4767,7 @@ function update(dt) {
         sc.releaseGrace = 0.65;
         sc.triggeredCount += 1;
         sc.nextTrigger = sc.triggeredCount === 1 ? 0.62 : 2.0;
+        AudioEngine.playSkillCue();
       }
 
       if (sc.active) {
@@ -4909,25 +5159,39 @@ function update(dt) {
     if (seesPlayer) {
       spotted = true;
       spottedByDrone = d;
-      if (d.state !== "ALERT") {
-        alertCount += 1;
-      }
-      d.state = "ALERT";
-      d.forcedAlertTimer = 0;
-      d.lastSeenX = player.x;
-      d.investigateX = null;
-      d.suspiciousTimer = 2.0;
-      d.hadContact = true;
+      const escalateToAlert = escapeMode || d.state === "ALERT" || player.alert >= ALERT_THRESHOLD;
+      if (escalateToAlert) {
+        if (d.state !== "ALERT") {
+          alertCount += 1;
+        }
+        d.state = "ALERT";
+        d.forcedAlertTimer = 0;
+        d.lastSeenX = player.x;
+        d.investigateX = null;
+        d.suspiciousTimer = 2.0;
+        d.hadContact = true;
 
-      // Ускоряемся в сторону цели
-      const dx = player.x - d.x;
-      if (Math.abs(dx) > 14) {
-        d.dir = dx > 0 ? 1 : -1;
-        const chaseSpeed = d.baseSpeed * 1.42 * speedMult;
-        d.x += d.dir * chaseSpeed * dt;
-        d.x = Math.max(Math.max(180, d.minX - 90), Math.min(Math.min(door.x - 120, d.maxX + 90), d.x));
+        // Ускоряемся в сторону цели
+        const dx = player.x - d.x;
+        if (Math.abs(dx) > 14) {
+          d.dir = dx > 0 ? 1 : -1;
+          const chaseSpeed = d.baseSpeed * 1.42 * speedMult;
+          d.x += d.dir * chaseSpeed * dt;
+          d.x = Math.max(Math.max(180, d.minX - 90), Math.min(Math.min(door.x - 120, d.maxX + 90), d.x));
+        }
+        d.aimX += (player.x - d.aimX) * Math.min(1, dt * 10);
+      } else {
+        // 1-я стадия обнаружения: настороженность без мгновенного штрафа alertCount за однокадровое касание
+        anySuspicious = true;
+        d.state = "SUSPICIOUS";
+        d.lastSeenX = player.x;
+        d.investigateX = player.x;
+        d.suspiciousTimer = Math.max(d.suspiciousTimer, 2.2);
+        if (Math.abs(player.x - d.x) > 14) {
+          d.dir = player.x >= d.x ? 1 : -1;
+        }
+        d.aimX += (player.x - d.aimX) * Math.min(1, dt * 9);
       }
-      d.aimX += (player.x - d.aimX) * Math.min(1, dt * 10);
     } else if (d.state === "ALERT" && d.forcedAlertTimer > 0) {
       // Принудительный ALERT от срабатывания лазерного барьера: дрон быстро летит к точке удара
       const dx = d.lastSeenX - d.x;
@@ -5022,17 +5286,24 @@ function update(dt) {
         }
       }
       if (nearest) {
-        if (nearest.state !== "ALERT") {
-          alertCount += 1;
+        const camAlertEscalated = escapeMode || nearest.state === "ALERT" || player.alert >= ALERT_THRESHOLD;
+        if (camAlertEscalated) {
+          if (nearest.state !== "ALERT") {
+            alertCount += 1;
+          }
+          nearest.state = "ALERT";
+          nearest.forcedAlertTimer = Math.max(nearest.forcedAlertTimer, 1.5);
+          nearest.alertMarkerText = "КАМЕРА!";
+          nearest.alertMarkerColor = "#ff2e63";
+        } else {
+          nearest.state = "SUSPICIOUS";
+          nearest.alertMarkerText = "ЗАСВЕТ?";
+          nearest.alertMarkerColor = "#f0c24b";
         }
-        nearest.state = "ALERT";
-        nearest.forcedAlertTimer = Math.max(nearest.forcedAlertTimer, 1.5);
         nearest.lastSeenX = player.x;
         nearest.investigateX = player.x;
         nearest.suspiciousTimer = 2.4;
         nearest.alertMarkerTimer = 1.1;
-        nearest.alertMarkerText = "КАМЕРА!";
-        nearest.alertMarkerColor = "#ff2e63";
       }
     }
   }
@@ -5100,31 +5371,38 @@ function update(dt) {
     if (destroyedByOverseer) return;
   } else if (spotted) {
     player.overseerBurnAccum = 0;
-    player.alert = Math.min(1, player.alert + dt * 2.9);
-    shake = Math.max(shake, 4 + player.alert * 4);
+    const alertFillRate = escapeMode ? 2.2 : 1.45;
+    if (player.invulnTimer <= 0.35) {
+      player.alert = Math.min(1, player.alert + dt * alertFillRate);
+    }
+    shake = Math.max(shake, 2.5 + player.alert * 4.5);
     alarmSoundTimer -= dt;
     if (alarmSoundTimer <= 0) {
       AudioEngine.playAlarmBeep(player.alert);
-      alarmSoundTimer = Math.max(0.085, 0.25 - player.alert * 0.17);
+      alarmSoundTimer = Math.max(0.095, 0.27 - player.alert * 0.17);
     }
     if (player.alert >= 1 && player.invulnTimer <= 0) {
+      const pTargetY = getGroundY(player.x) - (player.hiding ? 44 : 78);
       if (spottedByDrone) {
+        const lens = getDroneLensPos(spottedByDrone);
+        empArcs.push({ x0: lens.x, y0: lens.y, x1: player.x, y1: pTargetY, color: "#ff3344", life: 0.24, maxLife: 0.24 });
         const pushDir = player.x >= spottedByDrone.x ? 1 : -1;
         const destroyed = damagePlayer(35, "ЭМИ-ИМПУЛЬС ДРОНА", pushDir, false);
         if (destroyed) return;
-        player.alert = 0.35;
+        player.alert = 0;
         spottedByDrone.alertMarkerTimer = 0.9;
         spottedByDrone.alertMarkerText = "ЭМИ -35!";
         spottedByDrone.alertMarkerColor = "#ff2222";
       } else if (spottedByCamera) {
+        empArcs.push({ x0: spottedByCamera.x, y0: spottedByCamera.y, x1: player.x, y1: pTargetY, color: "#ff5c44", life: 0.22, maxLife: 0.22 });
         const pushDir = player.x >= spottedByCamera.x ? 1 : -1;
         const destroyed = damagePlayer(15, "РАЗРЯД КАМЕРЫ", pushDir, false);
         if (destroyed) return;
-        player.alert = 0.35;
+        player.alert = 0;
       } else {
         const destroyed = damagePlayer(35, "ОХРАННЫЙ СКАНЕР", 0, false);
         if (destroyed) return;
-        player.alert = 0.35;
+        player.alert = 0;
       }
     }
   } else {
@@ -5469,6 +5747,21 @@ function buildSceneLights(sx, sy) {
       g: 0.96,
       b: 1.0,
       intensity: 2.4 * pf * pf,
+      spot: false,
+    });
+  }
+
+  if (dataFlashTimer > 0) {
+    const df = dataFlashTimer / 0.52;
+    lights.push({
+      x: dataFlashX - cameraX + sx,
+      y: dataFlashY - cameraY + sy,
+      z: 96,
+      radius: 380,
+      r: 1.0,
+      g: 0.84,
+      b: 0.36,
+      intensity: 2.35 * df * df,
       spot: false,
     });
   }
@@ -7916,10 +8209,38 @@ function drawPlayer(glActive) {
   }
 
   if (player.alert > 0.02) {
-    ctx.fillStyle = "#1a0c0e";
-    ctx.fillRect(player.x - 32, pGy - drawH - 22, 64, 7);
-    ctx.fillStyle = "#e62e2e";
-    ctx.fillRect(player.x - 32, pGy - drawH - 22, 64 * player.alert, 7);
+    const barW = 68;
+    const barH = 8;
+    const bx = player.x - barW * 0.5;
+    const by = pGy - drawH - 24;
+    const isDanger = player.alert >= ALERT_THRESHOLD;
+    const pulse = isDanger && player.alert > 0.65 ? (0.82 + 0.18 * Math.sin(time * 28)) : 1.0;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 11, 14, 0.88)";
+    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    ctx.strokeStyle = isDanger ? `rgba(255, 62, 68, ${(0.85 * pulse).toFixed(2)})` : "rgba(240, 194, 75, 0.72)";
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+    const fillW = Math.max(2, barW * Math.min(1, player.alert));
+    if (isDanger) {
+      const grad = ctx.createLinearGradient(bx, by, bx + barW, by);
+      grad.addColorStop(0, "#f0c24b");
+      grad.addColorStop(ALERT_THRESHOLD, "#ff7043");
+      grad.addColorStop(1, "#ff2638");
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = "#f0c24b";
+    }
+    ctx.globalAlpha = pulse;
+    ctx.fillRect(bx, by, fillW, barH);
+
+    // Риска порога перехода из настороженности в полную тревогу ALERT
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = "rgba(8, 11, 14, 0.9)";
+    ctx.fillRect(bx + Math.round(barW * ALERT_THRESHOLD), by, 1.5, barH);
+    ctx.restore();
   }
 }
 
@@ -8281,6 +8602,24 @@ function drawSteamValves() {
     }
     ctx.fillStyle = ledColor;
     ctx.fillRect(valveL + valveW - 12, svGy - 8, 7, 7);
+
+    // Диегетическая шкала остатка паровой завесы (появляется, когда SV-09 рядом)
+    if (gameState === "playing" && player && !escapeMode && Math.abs(player.x - sv.x) < 260 && (sv.isActive || sv.isPreTelegraph)) {
+      const gw = 46;
+      const gh = 4;
+      const gx = sv.x - gw * 0.5;
+      const gy = svGy - 21;
+      const phase = sv.phase !== undefined ? sv.phase : 0;
+      const frac = sv.isActive
+        ? Math.max(0, Math.min(1, (sv.activeDuration - phase) / Math.max(0.1, sv.activeDuration)))
+        : Math.max(0, Math.min(1, 1 - (sv.cycleTime - phase) / 1.0));
+      ctx.fillStyle = "rgba(8, 12, 16, 0.84)";
+      ctx.fillRect(gx - 1, gy - 1, gw + 2, gh + 2);
+      ctx.fillStyle = sv.isPreTelegraph
+        ? "rgba(240, 194, 75, 0.78)"
+        : (sv.isEndTelegraph ? "#f0a242" : "#5ceaea");
+      ctx.fillRect(gx, gy, gw * frac, gh);
+    }
 
     // 2) Телеграфная тонкая струйка за ~1 секунду до старта
     if (sv.isPreTelegraph && !sv.isActive) {
@@ -9078,7 +9417,7 @@ function drawCoreArenaForeground() {
 }
 
 function drawRadioWaves() {
-  if (radioWaves.length === 0) return;
+  if (radioWaves.length === 0 && pingDecoys.length === 0 && empArcs.length === 0) return;
   ctx.save();
   for (const w of radioWaves) {
     const a = Math.max(0, w.life / w.maxLife);
@@ -9118,6 +9457,73 @@ function drawRadioWaves() {
       ctx.stroke();
     }
   }
+
+  // Маячки активной приманки [Q] на полу и короткая эхо-дуга отклика к зацепленному дрону
+  for (const pd of pingDecoys) {
+    const fade = Math.min(1, pd.life / 0.55);
+    const pulse = 0.55 + 0.45 * Math.sin(time * 10);
+    const ringR = 14 + pulse * 8;
+    ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(92, 234, 234, ${(0.72 * fade).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(pd.x, pd.y - 3, ringR, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(92, 234, 234, ${(0.85 * fade).toFixed(3)})`;
+    ctx.fillRect(pd.x - 1, pd.y - 22, 2, 18);
+
+    if (pd.echoLife > 0 && pd.targetDrone) {
+      const ea = pd.echoLife / pd.echoMaxLife;
+      const lens = getDroneLensPos(pd.targetDrone);
+      ctx.strokeStyle = `rgba(120, 246, 250, ${(0.78 * ea).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(pd.x, pd.y - 22);
+      ctx.quadraticCurveTo(
+        (pd.x + lens.x) * 0.5,
+        Math.min(pd.y - 80, lens.y - 24),
+        lens.x,
+        lens.y
+      );
+      ctx.stroke();
+    }
+  }
+
+  // Визуальные ЭМИ-разряды от дронов/камер к SV-09 в момент получения урона
+  ctx.setLineDash([]);
+  for (const arc of empArcs) {
+    const a = Math.max(0, arc.life / arc.maxLife);
+    const segs = 6;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const jx = (i === 0 || i === segs) ? 0 : (Math.random() - 0.5) * 26;
+      const jy = (i === 0 || i === segs) ? 0 : (Math.random() - 0.5) * 22;
+      pts.push({
+        x: arc.x0 + (arc.x1 - arc.x0) * f + jx,
+        y: arc.y0 + (arc.y1 - arc.y0) * f + jy,
+      });
+    }
+    ctx.strokeStyle = arc.color;
+    ctx.globalAlpha = 0.45 * a;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.globalAlpha = 0.95 * a;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 1;
   ctx.setLineDash([]);
   ctx.restore();
 }
@@ -9151,12 +9557,94 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+function drawObjectiveEdgeMarker() {
+  if (gameState !== "playing" || !player) return;
+
+  let target = null;
+  if (isCoreOverloadActive() && coreOverload && coreOverload.valves) {
+    let bestDist = Infinity;
+    for (const v of coreOverload.valves) {
+      if (v.purged) continue;
+      const dist = Math.abs(v.x - player.x);
+      if (dist < bestDist) {
+        bestDist = dist;
+        target = { x: v.x, y: getGroundY(v.x) - 110, label: v.id, accent: "#ff9b3d", urgent: true };
+      }
+    }
+  } else if (door && door.open) {
+    target = {
+      x: door.x,
+      y: getGroundY(door.x) - 170,
+      label: "ШЛЮЗ",
+      accent: escapeMode ? "#ff4c4c" : "#69c98a",
+      urgent: escapeMode,
+    };
+  } else if (stations) {
+    let bestDist = Infinity;
+    for (const st of stations) {
+      if (st.done) continue;
+      const dist = Math.abs(st.x - player.x);
+      if (dist < bestDist) {
+        bestDist = dist;
+        target = { x: st.x, y: getGroundY(st.x) - 160, label: st.id, accent: "#6ec6ca", urgent: false };
+      }
+    }
+  }
+
+  if (!target) return;
+  const scrX = target.x - cameraX;
+  const margin = 36;
+  if (scrX >= margin && scrX <= canvas.width - margin) return;
+
+  const isRight = scrX > canvas.width - margin;
+  const offDist = isRight ? (scrX - (canvas.width - margin)) : (margin - scrX);
+  const fade = Math.max(0, Math.min(1, offDist / 85));
+  if (fade <= 0.04) return;
+
+  const meters = Math.max(1, Math.round(Math.abs(target.x - player.x) / PPM));
+  const text = isRight ? `${target.label} · ${meters}m →` : `← ${target.label} · ${meters}m`;
+  const pulse = target.urgent ? (0.76 + 0.24 * Math.sin(time * 9)) : 1.0;
+
+  ctx.save();
+  ctx.globalAlpha = fade * pulse;
+  ctx.font = "bold 10.5px Consolas, monospace";
+  const tw = ctx.measureText(text).width;
+  const padX = 10;
+  const w = Math.ceil(tw + padX * 2);
+  const h = 23;
+  const bx = isRight ? canvas.width - 14 - w : 14;
+  const rawY = target.y - cameraY;
+  const by = Math.round(Math.max(76, Math.min(canvas.height - 96, rawY)) - h * 0.5);
+
+  drawChamferedPlaque(bx, by, w, h, 5);
+  ctx.fillStyle = target.urgent ? "rgba(32, 10, 14, 0.84)" : "rgba(8, 12, 16, 0.82)";
+  ctx.fill();
+  ctx.strokeStyle = target.urgent ? "rgba(255, 76, 76, 0.55)" : "rgba(190, 212, 222, 0.24)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Акцентная риска со стороны направления к цели
+  ctx.fillStyle = target.accent;
+  if (isRight) {
+    ctx.fillRect(bx + w - 2.5, by, 2.5, h - 5);
+  } else {
+    ctx.fillRect(bx, by + 5, 2.5, h - 5);
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = target.urgent ? target.accent : "#d8e6ee";
+  ctx.fillText(text, bx + w * 0.5, by + 15);
+  ctx.restore();
+}
+
 function drawOverlay() {
   const vig = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 260, canvas.width / 2, canvas.height / 2, 760);
   vig.addColorStop(0, "rgba(7,10,13,0)");
   vig.addColorStop(1, "rgba(7,10,13,0.68)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawObjectiveEdgeMarker();
 
   // Панель перегрузки Ядра (SECTOR 11 CORE_OVERLOAD)
   if (isCoreOverloadActive() && gameState === "playing") {

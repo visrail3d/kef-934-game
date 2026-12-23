@@ -219,6 +219,20 @@ body {
   to { opacity: 1; }
 }
 
+.hud-unit-plate.hp-hit-shake {
+  border-color: rgba(255, 68, 76, 0.78);
+  background: rgba(56, 14, 18, 0.78);
+  animation: hp-hit-shake 0.28s ease-out;
+}
+
+@keyframes hp-hit-shake {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+
 /* Круглый SVG-индикатор радио-импульса [Q] */
 .hud-ping-ring {
   position: relative;
@@ -288,6 +302,20 @@ body {
   color: rgba(164, 180, 190, 0.48);
 }
 
+.hud-ping-ring.ping-shake,
+.touch-btn.ping-btn.ping-shake {
+  border-color: rgba(240, 168, 72, 0.72);
+  animation: ping-deny-shake 0.24s ease-out;
+}
+
+@keyframes ping-deny-shake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1.5px); }
+  100% { transform: translateX(0); }
+}
+
 /* Правый верхний угол: сухая телеметрия в 1 строку + кнопка [ESC] + условный бейдж статуса */
 .hud-corner-right {
   display: flex;
@@ -353,6 +381,21 @@ body {
 @keyframes escape-pulse {
   from { opacity: 0.72; }
   to { opacity: 1; }
+}
+
+.tele-item.tele-flash {
+  animation: tele-hud-flash 0.46s ease-out;
+}
+
+@keyframes tele-hud-flash {
+  0% {
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(255, 226, 112, 0.95);
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .hud-menu-btn {
