@@ -59,6 +59,7 @@ const BASE_GROUND_Y = 540;
 const CORRIDOR_HEIGHT = 480;
 
 // --- Автоподгрузка спрайтов и карт нормалей (*_N.png) из game/assets/sprites/ ---
+const ASSET_VERSION = '3';
 const spriteFiles = {
   station: "assets/sprites/PROP_Station_KEF934.png",
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle.png",
@@ -673,14 +674,14 @@ function drawTintedSteamPuff(targetCtx, spriteIdx, x, y, radius, rotation, r, g,
 const sprites = {};
 for (const [key, src] of Object.entries(spriteFiles)) {
   const img = new Image();
-  img.src = src;
+  img.src = `${src}?v=${ASSET_VERSION}`;
   sprites[key] = img;
 }
 
 const normalSprites = {};
 for (const [key, src] of Object.entries(normalFiles)) {
   const img = new Image();
-  img.src = src;
+  img.src = `${src}?v=${ASSET_VERSION}`;
   normalSprites[key] = img;
 }
 
@@ -9613,8 +9614,12 @@ function drawObjectiveEdgeMarker() {
   const w = Math.ceil(tw + padX * 2);
   const h = 23;
   const bx = isRight ? canvas.width - 14 - w : 14;
+  const topSafeMargin = 90;
+  const bottomSafeMargin = 48;
   const rawY = target.y - cameraY;
-  const by = Math.round(Math.max(76, Math.min(canvas.height - 96, rawY)) - h * 0.5);
+  const minBy = topSafeMargin;
+  const maxBy = Math.max(minBy, canvas.height - bottomSafeMargin - h);
+  const by = Math.round(Math.max(minBy, Math.min(maxBy, rawY - h * 0.5)));
 
   drawChamferedPlaque(bx, by, w, h, 5);
   ctx.fillStyle = target.urgent ? "rgba(32, 10, 14, 0.84)" : "rgba(8, 12, 16, 0.82)";
