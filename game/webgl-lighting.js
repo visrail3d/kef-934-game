@@ -179,11 +179,13 @@
         vec3 lightRGB = colInt.rgb * colInt.a * atten * shadowFactor;
         totalDiffuse += lightRGB * diffTerm;
 
-        // Blinn-Phong specular highlight on bevels & cylindrical pipes
+        // Two-lobe metallic Blinn-Phong specular highlight on bevels, pipes, crates & SV-09 hull
         if (ndl > 0.0 && u_specStrength > 0.0) {
           vec3 H = normalize(L + V);
-          float specPow = pow(max(dot(N, H), 0.0), u_shininess);
-          totalSpec += lightRGB * specPow * u_specStrength;
+          float ndh = max(dot(N, H), 0.0);
+          float broadSpec = pow(ndh, max(4.0, u_shininess * 0.55)) * 0.38;
+          float sharpSpec = pow(ndh, u_shininess * 2.4) * 1.18;
+          totalSpec += lightRGB * (broadSpec + sharpSpec) * u_specStrength;
         }
 
         // Grazing light accumulation for foreground rim separation
@@ -202,43 +204,53 @@
       float isGreenGlow  = smoothstep(0.80, 0.95, diff.g) * smoothstep(0.10, 0.25, diff.g - diff.r);
       float isRedBeacon  = smoothstep(0.56, 0.84, diff.r) * smoothstep(0.18, 0.36, diff.r - max(diff.g, diff.b));
       float isRedCore    = smoothstep(0.84, 0.96, diff.r) * smoothstep(0.10, 0.26, diff.r - diff.b) * smoothstep(0.72, 0.42, diff.g);
-      float emissiveMask = clamp(max(max(max(isCyan, isCyanScreen), max(isGreenCRT, isGreenGlow)), max(isRedBeacon, isRedCore)), 0.0, 1.0);
+      float isAmberCore  = smoothstep(0.88, 0.98, diff.r) * smoothstep(0.76, 0.94, diff.g) * smoothstep(0.42, 0.12, diff.b);
+      float emissiveMask = clamp(max(max(max(isCyan, isCyanScreen), max(isGreenCRT, isGreenGlow)), max(max(isRedBeacon, isRedCore), isAmberCore)), 0.0, 1.0);
 
       float luma = dot(diff.rgb, vec3(0.299, 0.587, 0.114));
-      vec3 specColor = totalSpec * mix(vec3(0.76, 0.89, 0.97), diff.rgb + 0.35, 0.45) * (0.45 + 0.55 * smoothstep(0.05, 0.45, luma));
+      float metalMask = 0.42 + 0.58 * smoothstep(0.04, 0.42, luma);
+      float specFresnel = mix(0.74, 1.38, pow(clamp(1.0 - max(N.z, 0.0), 0.0, 1.0), 1.8));
+      vec3 specTint = mix(vec3(0.82, 0.93, 1.0), diff.rgb * 1.15 + 0.24, 0.34);
+      vec3 specColor = totalSpec * specTint * metalMask * specFresnel;
 
       // Chiaroscuro rim highlight (separates SV-09, drones, crates & stations cleanly from dark back wall)
       vec3 rimColorOut = vec3(0.0);
       if (u_rimStrength > 0.001) {
-        float grazing = pow(clamp(1.0 - max(N.z, 0.0), 0.0, 1.0), 1.85);
+        float grazing = pow(clamp(1.0 - max(N.z, 0.0), 0.0, 1.0), 1.80);
         float topBias = smoothstep(-0.25, 0.78, N.y) * 0.68 + 0.32;
         vec3 baseRim = u_rimColor * (0.34 + 0.66 * topBias);
-        vec3 dynRim = totalRimLight * 0.52;
+        vec3 dynRim = totalRimLight * 0.58;
         float rimLumaWeight = 0.55 + 0.45 * smoothstep(0.04, 0.55, luma);
         rimColorOut = (baseRim + dynRim) * grazing * u_rimStrength * rimLumaWeight;
       }
 
-      vec3 lit = diff.rgb * totalDiffuse + specColor + rimColorOut;
+      vec3 diffLit = diff.rgb * totalDiffuse;
 
-      // Subtle contrast dampening & atmospheric depth haze on background wall plane
+      // Deep indigo contrast dampening on background wall diffuse ONLY (preserves razor-sharp metallic speculars!)
       if (u_bgContrast < 0.999) {
-        float bgLuma = dot(lit, vec3(0.299, 0.587, 0.114));
-        vec3 muted = mix(vec3(bgLuma), lit, 0.86);
-        lit = mix(vec3(0.032, 0.043, 0.055), muted, u_bgContrast);
+        float bgLuma = dot(diffLit, vec3(0.299, 0.587, 0.114));
+        vec3 muted = mix(vec3(bgLuma), diffLit, 0.88);
+        diffLit = mix(vec3(0.008, 0.013, 0.028), muted, u_bgContrast);
       }
+
+      vec3 lit = diffLit + specColor + rimColorOut;
+
+      // Atmospheric depth haze weighted so deep shadows stay dense indigo-black instead of milky grey
       if (u_hazeAmount > 0.001) {
         float vFrac = clamp(v_screenPos.y / max(1.0, u_resolution.y), 0.0, 1.0);
-        float hazeFactor = clamp(u_hazeAmount * (0.58 + 0.42 * vFrac), 0.0, 0.65);
+        float litLuma = dot(lit, vec3(0.299, 0.587, 0.114));
+        float shadowKeep = smoothstep(0.015, 0.24, litLuma) * 0.65 + 0.35;
+        float hazeFactor = clamp(u_hazeAmount * (0.46 + 0.54 * vFrac) * shadowKeep, 0.0, 0.48);
         lit = mix(lit, u_hazeColor, hazeFactor);
       }
 
-      // Guarantee emissive elements keep >= 95-100%+ of base brightness even in deep ambient shadow
+      // Guarantee emissive elements keep >= 100%+ of base brightness even in deep ambient shadow
       float eFactor = clamp(emissiveMask * u_emissiveBoost, 0.0, 1.0);
-      vec3 selfLit = diff.rgb * max(0.95, u_emissiveBoost);
+      vec3 selfLit = diff.rgb * max(1.02, u_emissiveBoost);
       vec3 finalRGB = mix(lit, max(lit, selfLit), eFactor);
 
-      // Gentle pre-FBO shoulder so specular + emissive peaks stay clean in 8-bit FBO
-      finalRGB = finalRGB / (1.0 + finalRGB * 0.09);
+      // Gentle pre-FBO shoulder so bright specular & emissive peaks trigger strong Pass-2 Bloom cleanly
+      finalRGB = finalRGB / (1.0 + finalRGB * 0.06);
 
       gl_FragColor = vec4(finalRGB, outAlpha);
     }
@@ -274,8 +286,9 @@
     vec3 extractBright(vec3 col) {
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
       float mx = max(col.r, max(col.g, col.b));
-      float metric = max(lum, mx * 0.92);
-      float k = smoothstep(0.66, 0.98, metric);
+      float sat = mx - min(col.r, min(col.g, col.b));
+      float metric = max(lum, mx * 0.95) + sat * 0.14;
+      float k = smoothstep(0.46, 0.88, metric);
       return col * k;
     }
 
@@ -297,10 +310,10 @@
     void main() {
       vec2 texel = 1.0 / u_resolution;
 
-      // 1) Dynamic radial chromatic aberration (barely visible ~0.55 px at rest, rises with alert/escape)
+      // 1) Dynamic radial chromatic aberration (subtle ~0.65 px at rest, rises with alert/escape)
       vec2 fromCenter = v_uv - 0.5;
-      float radial = dot(fromCenter, fromCenter) * 4.0; // 0 at center, ~1 at edges
-      float caPx = 0.55 + u_alertIntensity * 3.4;
+      float radial = dot(fromCenter, fromCenter) * 4.0;
+      float caPx = 0.65 + u_alertIntensity * 3.4;
       vec2 caOffset = fromCenter * radial * caPx * texel;
 
       float rCh = texture2D(u_sceneTex, clamp(v_uv + caOffset, 0.001, 0.999)).r;
@@ -308,30 +321,49 @@
       float bCh = texture2D(u_sceneTex, clamp(v_uv - caOffset, 0.001, 0.999)).b;
       vec3 baseCol = vec3(rCh, gCh, bCh);
 
-      // 2) Soft 9-tap Bloom for bright optics, lamps, monitors & sparks
-      vec2 o1 = texel * 2.4;
-      vec2 o2 = texel * 4.2;
+      // 2) Dual-radius 13-tap soft additive Bloom (crisp core + wide atmospheric halo)
+      vec2 o1 = texel * 3.0;
+      vec2 o2 = texel * 6.0;
+      vec2 o3 = texel * 11.0;
 
-      vec3 bloom = extractBright(baseCol) * 0.22;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) * 0.115;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) * 0.115;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb) * 0.115;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb) * 0.115;
+      vec3 bloom = extractBright(baseCol) * 0.18;
+      // Inner cross
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) * 0.10;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) * 0.10;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb) * 0.10;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb) * 0.10;
+      // Mid diagonals
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.07;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.07;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.07;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.07;
+      // Wide soft halo cross
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o3.x,  0.0), 0.001, 0.999)).rgb) * 0.035;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o3.x,  0.0), 0.001, 0.999)).rgb) * 0.035;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0,  o3.y), 0.001, 0.999)).rgb) * 0.035;
+      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( 0.0, -o3.y), 0.001, 0.999)).rgb) * 0.035;
 
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.08;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb) * 0.08;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.08;
-      bloom += extractBright(texture2D(u_sceneTex, clamp(v_uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb) * 0.08;
+      vec3 col = baseCol + bloom * (0.62 + 0.18 * u_alertIntensity);
 
-      vec3 col = baseCol + bloom * (0.36 + 0.12 * u_alertIntensity);
+      // 3) Filmic ACES tonemapping + cold indigo shadow toe for high-contrast noir depth
+      vec3 mapped = acesFilm(col * 1.28);
+      col = mix(col, mapped, 0.92);
 
-      // 3) Subtle ACES-like filmic tonemapping to keep chiaroscuro shadows dense & highlights sculptural
-      vec3 mapped = acesFilm(col * 1.18);
-      col = mix(col, mapped, 0.68);
+      // Crush flat grey shadow haze into rich deep indigo-black while keeping highlights crisp
+      float postLum = dot(col, vec3(0.299, 0.587, 0.114));
+      float shadowMask = 1.0 - smoothstep(0.02, 0.26, postLum);
+      col = max(col - vec3(0.014, 0.012, 0.006) * shadowMask, vec3(0.0));
+      vec3 indigoToe = vec3(0.010, 0.017, 0.038);
+      col = mix(col, max(col, indigoToe * smoothstep(0.0, 0.07, postLum)), shadowMask * 0.55);
 
-      // 4) Fine animated cinema Film Grain (~0.028 intensity)
+      // Subtle midtone contrast & color richness
+      col = clamp((col - 0.010) * 1.07, 0.0, 1.0);
+      float finalLum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(finalLum), col, 1.12);
+
+      // 4) Fine animated cinema Film Grain (~0.024 intensity)
       float grain = hashGrain(gl_FragCoord.xy + fract(u_time * 19.7) * 251.3) - 0.5;
-      col += grain * (0.028 + 0.012 * u_alertIntensity);
+      col += grain * (0.024 + 0.012 * u_alertIntensity);
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
@@ -683,6 +715,26 @@
 
     hasSprite(key) {
       return this.available && !!this.textures[key];
+    }
+
+    // Upload a procedural 2D canvas (e.g. weathered wall stencils) as a lit WebGL sprite
+    syncCanvasTexture(key, canvasEl) {
+      if (!this.available || !canvasEl || !canvasEl.width || !canvasEl.height) return false;
+      if (this.textures[key]) return true;
+      const gl = this.gl;
+      try {
+        const diffTex = createGLTexture(gl, canvasEl);
+        this.textures[key] = {
+          diffuseTex: diffTex,
+          normalTex: this.flatNormalTex,
+          hasCustomNormal: true,
+          w: canvasEl.width,
+          h: canvasEl.height,
+        };
+        return true;
+      } catch (err) {
+        return false;
+      }
     }
 
     setDebugMode(mode) {
