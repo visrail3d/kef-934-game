@@ -59,7 +59,7 @@ const BASE_GROUND_Y = 540;
 const CORRIDOR_HEIGHT = 480;
 
 // --- Автоподгрузка спрайтов и карт нормалей (*_N.png) из game/assets/sprites/ ---
-const ASSET_VERSION = '4';
+const ASSET_VERSION = '5';
 const spriteFiles = {
   station: "assets/sprites/PROP_Station_KEF934.png",
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle.png",
@@ -650,158 +650,6 @@ const steamTintCtx = steamTintCanvas.getContext("2d");
 const beamNoiseCanvas = createProceduralBeamNoise(128);
 let beamNoisePattern = null;
 
-// --- Look-Dev: Процедурные полустёртые индустриальные трафареты поверх стыков стен ---
-function createWallStencilSprites() {
-  const specs = [
-    {
-      key: "wallStencil0",
-      big: "09",
-      sub: "SEC-09 // BAY A",
-      arrow: "right",
-      accent: "#d8a84e",
-      main: "#b8c7d4",
-      seed: 13.7,
-    },
-    {
-      key: "wallStencil1",
-      big: "SEC-09",
-      sub: "KEF-934 // COOLANT",
-      arrow: "chevrons",
-      accent: "#7ec8d6",
-      main: "#b0c2cf",
-      seed: 29.3,
-    },
-    {
-      key: "wallStencil2",
-      big: "05+",
-      sub: "PRESSURE DECK // LVL-2",
-      arrow: "down",
-      accent: "#d87c3a",
-      main: "#bcc9d4",
-      seed: 47.1,
-    },
-    {
-      key: "wallStencil3",
-      big: "A-09",
-      sub: "AUX CONDUIT // ZONE 04",
-      arrow: "chevrons",
-      accent: "#c99a44",
-      main: "#aebec9",
-      seed: 61.9,
-    },
-  ];
-
-  const out = {};
-  for (const sp of specs) {
-    const c = document.createElement("canvas");
-    c.width = 280;
-    c.height = 176;
-    const g = c.getContext("2d");
-
-    g.save();
-    // Техническая верхняя и нижняя рамка-трафарет
-    g.fillStyle = sp.accent;
-    g.globalAlpha = 0.72;
-    g.fillRect(14, 16, 108, 4);
-    g.fillRect(130, 16, 26, 4);
-    g.fillRect(14, 148, 224, 3);
-
-    // Боковые вертикальные засечки выравнивания
-    g.fillStyle = sp.main;
-    g.globalAlpha = 0.55;
-    for (let y = 26; y <= 136; y += 16) {
-      g.fillRect(14, y, 6, 3);
-    }
-
-    // Крупный бруталистский трафаретный код
-    g.globalAlpha = 0.86;
-    g.fillStyle = sp.main;
-    g.font = sp.big.length <= 3 ? "900 92px Impact, 'Arial Black', sans-serif" : "900 60px Impact, 'Arial Black', sans-serif";
-    g.textBaseline = "top";
-    g.fillText(sp.big, 28, sp.big.length <= 3 ? 22 : 34);
-
-    // Трафаретные прорези (stencil bridges) через крупные буквы
-    g.globalCompositeOperation = "destination-out";
-    g.fillStyle = "rgba(0,0,0,1)";
-    g.fillRect(24, 58, 236, 3.2);
-    g.fillRect(24, 88, 236, 2.6);
-    g.globalCompositeOperation = "source-over";
-
-    // Подпись сектора
-    g.globalAlpha = 0.78;
-    g.fillStyle = sp.accent;
-    g.font = "bold 14px Consolas, monospace";
-    g.fillText(sp.sub, 30, 124);
-
-    // Промышленные стрелки / шевроны
-    g.fillStyle = sp.accent;
-    g.globalAlpha = 0.78;
-    if (sp.arrow === "right") {
-      for (let i = 0; i < 3; i++) {
-        const ax = 184 + i * 24;
-        g.beginPath();
-        g.moveTo(ax, 38);
-        g.lineTo(ax + 14, 38);
-        g.lineTo(ax + 26, 62);
-        g.lineTo(ax + 14, 86);
-        g.lineTo(ax, 86);
-        g.lineTo(ax + 12, 62);
-        g.closePath();
-        g.fill();
-      }
-    } else if (sp.arrow === "chevrons") {
-      for (let i = 0; i < 5; i++) {
-        const hx = 166 + i * 18;
-        g.beginPath();
-        g.moveTo(hx, 152);
-        g.lineTo(hx + 10, 152);
-        g.lineTo(hx + 4, 168);
-        g.lineTo(hx - 6, 168);
-        g.closePath();
-        g.fill();
-      }
-    } else if (sp.arrow === "down") {
-      g.beginPath();
-      g.moveTo(212, 34);
-      g.lineTo(234, 34);
-      g.lineTo(234, 78);
-      g.lineTo(248, 78);
-      g.lineTo(223, 108);
-      g.lineTo(198, 78);
-      g.lineTo(212, 78);
-      g.closePath();
-      g.fill();
-    }
-
-    // Полустёртость / сколы краски и потёки (детерминированный износ)
-    g.globalCompositeOperation = "destination-out";
-    for (let i = 0; i < 150; i++) {
-      const h1 = Math.abs(Math.sin(i * 12.9898 + sp.seed) * 43758.5453) % 1;
-      const h2 = Math.abs(Math.sin(i * 78.233 + sp.seed * 1.7) * 24634.6345) % 1;
-      const h3 = Math.abs(Math.sin(i * 39.425 + sp.seed * 2.3) * 19283.1234) % 1;
-      const rx = h1 * c.width;
-      const ry = h2 * c.height;
-      const rw = 4 + h3 * 22;
-      const rh = 2 + ((h1 * 7) % 1) * 11;
-      g.fillStyle = `rgba(0, 0, 0, ${(0.28 + h3 * 0.62).toFixed(2)})`;
-      g.fillRect(rx, ry, rw, rh);
-    }
-    // Вертикальные потёртости от конденсата
-    for (let i = 0; i < 16; i++) {
-      const hx = ((Math.abs(Math.sin(i * 17.3 + sp.seed)) * 997) % 1) * c.width;
-      g.fillStyle = "rgba(0, 0, 0, 0.36)";
-      g.fillRect(hx, 0, 2 + (i % 4), c.height);
-    }
-    g.restore();
-
-    out[sp.key] = c;
-  }
-  return out;
-}
-
-const wallStencilCanvases = createWallStencilSprites();
-const wallStencilKeys = Object.keys(wallStencilCanvases);
-
 function drawTintedSteamPuff(targetCtx, spriteIdx, x, y, radius, rotation, r, g, b, alpha) {
   if (alpha <= 0.006 || radius <= 1) return;
   const sprite = steamPuffSprites[spriteIdx % steamPuffSprites.length];
@@ -901,11 +749,6 @@ function syncWebGLSprites() {
     if (!glRenderer.available) {
       updateRenderModeUI();
       break;
-    }
-  }
-  if (glRenderer.available && typeof glRenderer.syncCanvasTexture === "function") {
-    for (const key of wallStencilKeys) {
-      glRenderer.syncCanvasTexture(key, wallStencilCanvases[key]);
     }
   }
 }
@@ -6703,37 +6546,6 @@ function renderWebGLWorld(sx, sy) {
     });
   }
 
-  // 1a) Крупные полустёртые индустриальные трафареты поверх стыков стен (в WebGL позади станций и SV-09)
-  if (renderMode !== 1 && wallStencilKeys.length > 0) {
-    for (let idx = firstWallIdx; idx <= lastWallIdx + 1; idx++) {
-      // Ставим трафарет через стык / с детерминированным шагом, чтобы разбить повторяемость тайлов
-      if (Math.abs(idx) % 2 === 1 && Math.abs(idx * 7) % 3 !== 0) continue;
-      const seamX = idx * wallTileW;
-      if (seamX < 180 || seamX > worldWidth - 220) continue;
-      const stKey = wallStencilKeys[Math.abs(idx * 3 + currentLevelIndex) % wallStencilKeys.length];
-      if (!glRenderer.hasSprite(stKey)) continue;
-      const seamGy = getGroundY(seamX);
-      const yShift = (Math.abs(idx * 19) % 3) * 26;
-      glRenderer.drawSprite(stKey, {
-        x: seamX - 140 - cameraX + sx,
-        y: seamGy - 388 + yShift - cameraY + sy,
-        w: 280,
-        h: 176,
-        layerZ: -24,
-        ambient: [0.055, 0.072, 0.105],
-        specStrength: 0.14,
-        shininess: 18,
-        emissiveBoost: 0.0,
-        alpha: 0.56,
-        isBackgroundWall: true,
-        hazeAmount: 0.14,
-        hazeColor: baseHaze,
-        bgContrast: 0.90,
-        rimStrength: 0.0,
-      });
-    }
-  }
-
   // 1b) Настенные 2.5D-панели PROP_ControlPanel_sheet (строго ПОСЛЕ задней стены и ДО переднего плана)
   if (isReady("controlPanel") && glRenderer.hasSprite("controlPanel")) {
     const wallPanelSize = 80;
@@ -7058,16 +6870,6 @@ function drawBackground(glActive) {
         ctx.fillStyle = "rgba(71, 92, 107, 0.25)";
         ctx.fillRect(x, maxGy - 120 - cameraY, wallTileW, 12);
       }
-      // 2D-откат для полустёртых трафаретов на стыках стен
-      if (Math.abs(idx) % 2 === 0 && worldLeft > 180 && worldLeft < worldWidth - 220) {
-        const stKey = wallStencilKeys[Math.abs(idx * 3 + currentLevelIndex) % wallStencilKeys.length];
-        if (wallStencilCanvases[stKey]) {
-          ctx.save();
-          ctx.globalAlpha = 0.42;
-          ctx.drawImage(wallStencilCanvases[stKey], x - 140, maxGy - 388 - cameraY, 280, 176);
-          ctx.restore();
-        }
-      }
     }
   }
 
@@ -7175,8 +6977,9 @@ function drawTerrainStructure() {
   ctx.closePath();
 
   // Глубокая янтарно-оранжевая шахта-бездна снизу (контрастирует с холодным индиго верхнего коридора)
+  const deckY = (wx) => getGroundY(wx) + 52;
   const midViewX = cameraX + canvas.width * 0.5;
-  const refDeckY = getGroundY(midViewX) + 50;
+  const refDeckY = Math.min(deckY(viewLeft), deckY(midViewX), deckY(viewRight)) - 2;
   const chasmBottomY = cameraY + canvas.height + 26;
   const chasmGrad = ctx.createLinearGradient(0, refDeckY, 0, chasmBottomY);
   if (escapeMode) {
@@ -7194,7 +6997,7 @@ function drawTerrainStructure() {
   ctx.fillStyle = chasmGrad;
   ctx.fill();
 
-  // Обрезка по зоне шахты под мостом для слоёв глубины, дымки, ферм и провисших кабелей
+  // Обрезка по зоне шахты под мостом для слоёв глубины, дымки, кабелей, опор и укосин
   ctx.save();
   ctx.clip();
 
@@ -7248,87 +7051,214 @@ function drawTerrainStructure() {
   }
   ctx.restore();
 
-  // 1c) Широкие пролёты моста с открытой янтарной бездной и выразительными провисшими кабелями-силуэтами
+  // 1c) Широкие пролёты моста: сначала дальние опоры и КАБЕЛИ (строго позади колонн и укосин!)
   const pillarSpacing = 390;
-  const pStart = Math.floor(Math.max(0, viewLeft) / pillarSpacing) * pillarSpacing;
-  const pEnd = Math.ceil(Math.min(worldWidth, viewRight) / pillarSpacing) * pillarSpacing;
+  const pillarHalfW = 16;
+  const pStart = Math.floor(Math.max(-pillarSpacing, viewLeft - pillarSpacing) / pillarSpacing) * pillarSpacing;
+  const pEnd = Math.ceil(Math.min(worldWidth + pillarSpacing, viewRight + pillarSpacing) / pillarSpacing) * pillarSpacing;
 
-  // Глубокие дальние балки-переходы в тумане шахты (добавляют перспективу вниз)
-  for (let px = pStart - pillarSpacing; px <= pEnd; px += pillarSpacing) {
-    const gy = getGroundY(px);
-    ctx.fillStyle = "rgba(16, 10, 12, 0.42)";
-    ctx.fillRect(px + pillarSpacing * 0.48 - 10, gy + 58, 20, bottomY - gy);
-  }
-
-  // Провисшие силуэты тяжёлых кабелей под мостом (чисто читаются на фоне оранжевого зарева, как на референсе)
-  for (let px = pStart - pillarSpacing; px <= pEnd; px += pillarSpacing) {
-    const nextX = px + pillarSpacing;
-    const y1 = getGroundY(px) + 54;
-    const y2 = getGroundY(nextX) + 54;
-    const sagA = 34 + (Math.abs(px * 7) % 18);
-    const sagB = sagA + 20;
-
-    drawCatenaryCable(px + 18, y1, nextX - 18, y2, {
-      sag: sagA,
-      thickness: 5.5,
-      base: "#06080d",
-      highlight: "rgba(255, 162, 68, 0.62)",
-      shadow: false,
-      grommets: false,
-    });
-    drawCatenaryCable(px + 42, y1 + 2, nextX - 30, y2 + 2, {
-      sag: sagB,
-      biasX: 28,
-      thickness: 3.4,
-      base: "#080b12",
-      highlight: "rgba(255, 128, 42, 0.52)",
-      shadow: false,
-      grommets: false,
-    });
-    drawCatenaryCable(px + 14, y1 + 6, (px + nextX) * 0.5 + 36, y1 + 4, {
-      sag: 24,
-      thickness: 2.4,
-      base: "#07090f",
-      highlight: "rgba(255, 152, 62, 0.45)",
-      shadow: false,
-      grommets: false,
-    });
-  }
-
-  // Массивные редкие опоры моста с короткими угловыми подкосами у стыка с фермой (не загромождают бездну)
+  // Дальние силуэтные балки в глубине шахты (привязаны к реальной высоте deckY(farX))
   for (let px = pStart; px <= pEnd; px += pillarSpacing) {
-    const gy = getGroundY(px);
-    const pillarTop = gy + 50;
-    const h = bottomY - pillarTop;
-    if (h <= 0) continue;
+    const farX = px + pillarSpacing * 0.48;
+    const farTop = deckY(farX) - 2;
+    ctx.fillStyle = "rgba(16, 10, 12, 0.38)";
+    ctx.fillRect(farX - 10, farTop, 20, bottomY - farTop);
+  }
 
-    // Вертикальная опора-бык с тёплым оранжевым контрсветом по граням
+  // Сбор точек монтажных хомутов, чтобы нарисовать их строго поверх стыков кабелей с опорами и плитой
+  const pillarClamps = [];
+  const deckClamps = [];
+
+  // Провисшие кабели (строго привязаны с ОБОИХ концов к реальным опорам или нижней грани плиты/рампы)
+  for (let px = pStart; px < pEnd; px += pillarSpacing) {
+    const nextX = px + pillarSpacing;
+    const x1 = px + pillarHalfW - 2;
+    const x2 = nextX - pillarHalfW + 2;
+    const deck1 = deckY(x1);
+    const deck2 = deckY(x2);
+
+    // Проверка фактической высоты нижней грани вдоль пролёта (чтобы на переломах рамп кабель не касался плиты)
+    const maxSpanDeck = Math.max(
+      deckY(x1 + (x2 - x1) * 0.25),
+      deckY(x1 + (x2 - x1) * 0.50),
+      deckY(x1 + (x2 - x1) * 0.75)
+    );
+    const baseSag = 28 + (Math.abs(px * 7) % 16);
+
+    // Кабель 1: толстая силовая магистраль между правой гранью опоры px и левой гранью опоры nextX
+    const c1y1 = deck1 + 16;
+    const c1y2 = deck2 + 16;
+    const sag1 = baseSag + Math.max(0, maxSpanDeck + 20 - Math.max(c1y1, c1y2));
+    drawCatenaryCable(x1, c1y1, x2, c1y2, {
+      sag: sag1,
+      thickness: 5.2,
+      base: "#06080d",
+      highlight: "rgba(255, 148, 56, 0.40)",
+      shadow: false,
+      grommets: false,
+    });
+    pillarClamps.push({ x: px + pillarHalfW, y: c1y1, side: 1, h: 11 });
+    pillarClamps.push({ x: nextX - pillarHalfW, y: c1y2, side: -1, h: 11 });
+
+    // Кабель 2: нижний провисающий жгут от опоры к опоре
+    const c2y1 = deck1 + 32;
+    const c2y2 = deck2 + 32;
+    const sag2 = baseSag + 20 + Math.max(0, maxSpanDeck + 32 - Math.max(c2y1, c2y2));
+    drawCatenaryCable(x1, c2y1, x2, c2y2, {
+      sag: sag2,
+      biasX: 22,
+      thickness: 3.1,
+      base: "#080b12",
+      highlight: "rgba(255, 124, 42, 0.30)",
+      shadow: false,
+      grommets: false,
+    });
+    pillarClamps.push({ x: px + pillarHalfW, y: c2y1, side: 1, h: 8 });
+    pillarClamps.push({ x: nextX - pillarHalfW, y: c2y2, side: -1, h: 8 });
+
+    // Кабель 3: технологическая ветка от монтажного узла на нижней грани плиты/рампы строго до соседней опоры
+    const dx1 = px + pillarSpacing * 0.48;
+    const dy1 = deckY(dx1) + 2;
+    const dy2 = deck2 + 24;
+    const subMidDeck = deckY((dx1 + x2) * 0.5);
+    const sag3 = 20 + Math.max(0, subMidDeck + 16 - Math.max(dy1, dy2));
+    drawCatenaryCable(dx1, dy1, x2, dy2, {
+      sag: sag3,
+      thickness: 2.5,
+      base: "#07090f",
+      highlight: "rgba(255, 134, 48, 0.30)",
+      shadow: false,
+      grommets: false,
+    });
+    deckClamps.push({ x: dx1, y: dy1, angle: getGroundAngle(dx1) });
+    pillarClamps.push({ x: nextX - pillarHalfW, y: dy2, side: -1, h: 7 });
+  }
+
+  // 1d) Вертикальные опоры и диагональные укосины (строго ПОВЕРХ кабелей, точно по геометрии рамп и переломов)
+  const gussetW = 48;
+  const gussetThick = 10;
+  for (let px = pStart; px <= pEnd; px += pillarSpacing) {
+    const lx = px - pillarHalfW;
+    const rx = px + pillarHalfW;
+    const topL = deckY(lx) - 2;
+    const topR = deckY(rx) - 2;
+    const topMin = Math.min(topL, topR);
+    if (bottomY <= topMin) continue;
+
+    // 1) Диагональные укосины: точные 4-точечные полигоны, верхние концы упираются строго в фактическую нижнюю грань плиты/рампы
+    // Левая укосина
+    const gxOuterL = lx - gussetW;
+    const gxInnerL = lx - gussetW + gussetThick + 2;
+    const gyOuterL = deckY(gxOuterL);
+    const gyInnerL = deckY(gxInnerL);
+    const gyPillarBotL = Math.max(deckY(lx) + 46, gyOuterL + 26);
+    const gyPillarTopL = gyPillarBotL - gussetThick - 2;
+
     ctx.fillStyle = "#07090f";
-    ctx.fillRect(px - 17, pillarTop, 34, h);
-    ctx.fillStyle = "rgba(255, 138, 52, 0.36)";
-    ctx.fillRect(px - 17, pillarTop + 10, 2.6, h);
-    ctx.fillRect(px + 14.4, pillarTop + 10, 2.6, h);
-
-    // Короткие индустриальные угловые укосины под плитой (оставляют центр пролёта открытым)
-    const gussetW = 54;
-    const gussetH = 44;
-    ctx.strokeStyle = "#070a10";
-    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(px - 14, pillarTop + gussetH);
-    ctx.lineTo(px - 14 - gussetW, pillarTop + 4);
-    ctx.moveTo(px + 14, pillarTop + gussetH);
-    ctx.lineTo(px + 14 + gussetW, pillarTop + 4);
+    ctx.moveTo(gxOuterL, gyOuterL);
+    ctx.lineTo(gxInnerL, gyInnerL);
+    ctx.lineTo(lx + 1, gyPillarTopL);
+    ctx.lineTo(lx + 1, gyPillarBotL);
+    ctx.closePath();
+    ctx.fill();
+
+    // Мягкий приглушённый рефлекс только по нижней грани левой укосины
+    ctx.strokeStyle = `rgba(255, 126, 44, ${(0.18 * underPulse).toFixed(3)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(gxOuterL + 1, gyOuterL + 1.5);
+    ctx.lineTo(lx, gyPillarBotL - 0.5);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255, 140, 52, 0.40)";
-    ctx.lineWidth = 1.6;
+    // Правая укосина
+    const gxOuterR = rx + gussetW;
+    const gxInnerR = rx + gussetW - gussetThick - 2;
+    const gyOuterR = deckY(gxOuterR);
+    const gyInnerR = deckY(gxInnerR);
+    const gyPillarBotR = Math.max(deckY(rx) + 46, gyOuterR + 26);
+    const gyPillarTopR = gyPillarBotR - gussetThick - 2;
+
+    ctx.fillStyle = "#07090f";
     ctx.beginPath();
-    ctx.moveTo(px - 14, pillarTop + gussetH + 4);
-    ctx.lineTo(px - 14 - gussetW, pillarTop + 8);
-    ctx.moveTo(px + 14, pillarTop + gussetH + 4);
-    ctx.lineTo(px + 14 + gussetW, pillarTop + 8);
+    ctx.moveTo(gxOuterR, gyOuterR);
+    ctx.lineTo(gxInnerR, gyInnerR);
+    ctx.lineTo(rx - 1, gyPillarTopR);
+    ctx.lineTo(rx - 1, gyPillarBotR);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(255, 126, 44, ${(0.18 * underPulse).toFixed(3)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(gxOuterR - 1, gyOuterR + 1.5);
+    ctx.lineTo(rx, gyPillarBotR - 0.5);
     ctx.stroke();
+
+    // 2) Тело вертикальной колонны — верхняя грань точно повторяет уклон/излом плиты между lx и rx
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(lx, bottomY);
+    ctx.lineTo(lx, topL);
+    for (let k = 0; k < pts.length; k++) {
+      if (pts[k].x > lx && pts[k].x < rx) {
+        ctx.lineTo(pts[k].x, BASE_GROUND_Y + pts[k].y + 50);
+      }
+    }
+    ctx.lineTo(rx, topR);
+    ctx.lineTo(rx, bottomY);
+    ctx.closePath();
+
+    ctx.fillStyle = "#07090f";
+    ctx.fill();
+    ctx.clip();
+
+    // Мягкий объёмный оранжевый рефлекс снизу по боковым фаскам колонны (без резкой одинаковой обводки)
+    const h = bottomY - topMin;
+    const leftBounce = ctx.createLinearGradient(lx, 0, lx + 10, 0);
+    leftBounce.addColorStop(0, `rgba(255, 118, 38, ${(0.22 * underPulse).toFixed(3)})`);
+    leftBounce.addColorStop(0.45, `rgba(220, 82, 20, ${(0.08 * underPulse).toFixed(3)})`);
+    leftBounce.addColorStop(1, "rgba(220, 82, 20, 0)");
+    ctx.fillStyle = leftBounce;
+    ctx.fillRect(lx, topMin, 10, h);
+
+    const rightBounce = ctx.createLinearGradient(rx, 0, rx - 10, 0);
+    rightBounce.addColorStop(0, `rgba(255, 118, 38, ${(0.22 * underPulse).toFixed(3)})`);
+    rightBounce.addColorStop(0.45, `rgba(220, 82, 20, ${(0.08 * underPulse).toFixed(3)})`);
+    rightBounce.addColorStop(1, "rgba(220, 82, 20, 0)");
+    ctx.fillStyle = rightBounce;
+    ctx.fillRect(rx - 10, topMin, 10, h);
+
+    // Мягкая тень под плитой в верхней части колонны, чтобы рефлекс плавно затухал кверху
+    const topShade = ctx.createLinearGradient(0, topMin, 0, topMin + 46);
+    topShade.addColorStop(0, "rgba(4, 6, 11, 0.88)");
+    topShade.addColorStop(0.65, "rgba(4, 6, 11, 0.36)");
+    topShade.addColorStop(1, "rgba(4, 6, 11, 0)");
+    ctx.fillStyle = topShade;
+    ctx.fillRect(lx, topMin, rx - lx, 46);
+    ctx.restore();
+  }
+
+  // 1e) Маленькие тёмные монтажные хомуты в точках входа кабелей в опоры и нижнюю грань бетонной плиты
+  for (let i = 0; i < pillarClamps.length; i++) {
+    const cl = pillarClamps[i];
+    const cx = cl.side > 0 ? cl.x - 2 : cl.x - 5;
+    const cy = cl.y - cl.h * 0.5;
+    ctx.fillStyle = "#04060a";
+    ctx.fillRect(cx, cy, 7, cl.h);
+    ctx.fillStyle = "rgba(48, 56, 68, 0.45)";
+    ctx.fillRect(cx + 1, cy + 1, 5, 1.5);
+  }
+  for (let i = 0; i < deckClamps.length; i++) {
+    const dc = deckClamps[i];
+    ctx.save();
+    ctx.translate(dc.x, dc.y);
+    ctx.rotate(dc.angle);
+    ctx.fillStyle = "#04060a";
+    ctx.fillRect(-8, -3, 16, 8);
+    ctx.fillStyle = "rgba(255, 134, 48, 0.20)";
+    ctx.fillRect(-7, 4, 14, 1.2);
+    ctx.restore();
   }
 
   // Восходящая мягкая янтарная дымка поверх опор (объединяет бездну воздухом)
@@ -7342,9 +7272,10 @@ function drawTerrainStructure() {
   ctx.fillRect(viewLeft, refDeckY, viewRight - viewLeft, bottomY - refDeckY);
   ctx.restore();
 
-  // Тёмная нижняя стальная балка-перекрытие под плитой пола + тёплый янтарный подкрас снизу
+  // Тёмная нижняя стальная балка-перекрытие под плитой пола + мягкий тёплый янтарный отсвет снизу
   ctx.strokeStyle = "#06090f";
   ctx.lineWidth = 13;
+  ctx.lineJoin = "bevel";
   ctx.beginPath();
   for (let i = 0; i < pts.length; i++) {
     const x = pts[i].x;
@@ -7354,8 +7285,8 @@ function drawTerrainStructure() {
   }
   ctx.stroke();
 
-  ctx.strokeStyle = `rgba(255, 146, 56, ${(0.54 * underPulse).toFixed(3)})`;
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = `rgba(255, 140, 52, ${(0.36 * underPulse).toFixed(3)})`;
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
   for (let i = 0; i < pts.length; i++) {
     const x = pts[i].x;
