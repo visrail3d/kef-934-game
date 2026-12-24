@@ -59,7 +59,7 @@ const BASE_GROUND_Y = 540;
 const CORRIDOR_HEIGHT = 480;
 
 // --- Автоподгрузка спрайтов и карт нормалей (*_N.png) из game/assets/sprites/ ---
-const ASSET_VERSION = '5';
+const ASSET_VERSION = '6';
 const spriteFiles = {
   station: "assets/sprites/PROP_Station_KEF934.png",
   playerIdle: "assets/sprites/CHR_ServiceUnit_idle.png",
@@ -545,11 +545,18 @@ function getFloorTileKey(tileIdx) {
   return isReady(key) ? key : "floor";
 }
 
-// Офскрин-канвас для дальнего параллакс-фона (0.3x), видимого сквозь прозрачные окна стен
+// Офскрин-канвасы для дальнего параллакс-фона (0.3x):
+// 1) farBgSoftCanvas (уменьшенный) убирает векторную резкость вентиляторов и ферм (мягкий depth-of-field)
+// 2) farBgCanvas (640x320) принимает размытый задник + плотную индиго-дымку + мутное стекло и inset AO окон
 const farBgCanvas = document.createElement("canvas");
 farBgCanvas.width = 640;
 farBgCanvas.height = 320;
 const farBgCtx = farBgCanvas.getContext("2d");
+
+const farBgSoftCanvas = document.createElement("canvas");
+farBgSoftCanvas.width = 224;
+farBgSoftCanvas.height = 112;
+const farBgSoftCtx = farBgSoftCanvas.getContext("2d");
 
 // --- Этап 2: процедурные офскрин-текстуры для объёмного дыма/пара и шума сканеров (0 внешних ассетов) ---
 function createProceduralSteamPuffs(count = 3, size = 84) {
@@ -6042,29 +6049,38 @@ function buildSceneLights(sx, sy) {
   return lights;
 }
 
-// --- Дальний индустриальный параллакс-фон (0.3x) за прозрачными окнами ---
+// --- Дальний индустриальный параллакс-фон (0.3x) за прозрачными окнами и жалюзи ---
 function renderFarParallaxBackdrop(sx, sy) {
   const fctx = farBgCtx;
+  const sctx = farBgSoftCtx;
   const W = farBgCanvas.width;
   const H = farBgCanvas.height;
+  const sW = farBgSoftCanvas.width;
+  const sH = farBgSoftCanvas.height;
+  const softScaleX = sW / W;
+  const softScaleY = sH / H;
   const halfSx = sx * 0.5;
   const halfSy = sy * 0.5;
   const emergencyPulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 6.5));
 
-  // 1) Градиент глубины комплекса (холодный индиго сверху + тёплый янтарный отсвет шахты снизу)
-  const skyGrad = fctx.createLinearGradient(0, 0, 0, H);
-  skyGrad.addColorStop(0, "#03060c");
-  skyGrad.addColorStop(0.45, escapeMode ? "#150b10" : currentLevel.farSkyMid);
-  skyGrad.addColorStop(0.78, escapeMode ? "#26100e" : currentLevel.farSkyLow);
-  skyGrad.addColorStop(1, escapeMode ? "#36120c" : "#2b1409");
-  fctx.fillStyle = skyGrad;
-  fctx.fillRect(0, 0, W, H);
+  // === ЭТАП A: Предрендер глубокой шахты, вентиляторов и ферм на уменьшенный offscreen-canvas (убираем векторную резкость) ===
+  sctx.save();
+  sctx.setTransform(softScaleX, 0, 0, softScaleY, 0, 0);
 
-  fctx.save();
+  // 1) Глубокий холодный градиент шахты с приглушённым тёплым отсветом только в самом низу
+  const skyGrad = sctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0.00, "#040812");
+  skyGrad.addColorStop(0.48, escapeMode ? "#120a10" : "#07101d");
+  skyGrad.addColorStop(0.80, escapeMode ? "#1e0e0e" : "#0d141e");
+  skyGrad.addColorStop(1.00, escapeMode ? "#2a100c" : "#1c1311");
+  sctx.fillStyle = skyGrad;
+  sctx.fillRect(0, 0, W, H);
+
+  sctx.save();
   const farShiftY = Math.max(-36, Math.min(36, -cameraY * 0.14 * 0.5));
-  fctx.translate(halfSx, halfSy + farShiftY);
+  sctx.translate(halfSx, halfSy + farShiftY);
 
-  // 1b) Глубокий параллакс (0.15x): гигантские медленно вращающиеся промышленные вентиляторы в плотной дымке
+  // 1b) Глубокий параллакс (0.15x): гигантские медленно вращающиеся промышленные вентиляторы (мягкие силуэты без обводок)
   const fanShift = cameraX * 0.15 * 0.5;
   const fanSpan = 235;
   const fStart = Math.floor((fanShift - 180) / fanSpan);
@@ -6072,98 +6088,67 @@ function renderFarParallaxBackdrop(sx, sy) {
 
   for (let i = fStart; i <= fEnd; i++) {
     const fx = i * fanSpan - fanShift + 92;
-    const fy = H * 0.43 + ((Math.abs(i * 31) % 3) - 1) * 10;
+    const fy = H * 0.44 + ((Math.abs(i * 31) % 3) - 1) * 10;
     const fanR = 96 + (Math.abs(i * 17) % 2) * 16;
     const bladeCount = 6;
     const spinDir = i % 2 === 0 ? 1 : -1;
     const fanAngle = time * (0.20 + (Math.abs(i) % 2) * 0.04) * spinDir + i * 1.1;
 
-    // Контровое свечение за турбиной: янтарный подъем снизу + холодная индустриальная дымка (читается сквозь окна)
-    const backGlow = fctx.createRadialGradient(fx, fy + fanR * 0.25, fanR * 0.08, fx, fy + fanR * 0.10, fanR * 1.35);
+    // Очень мягкое, сильно приглушённое тёплое пятно только в нижней глубине за турбиной
+    const backGlow = sctx.createRadialGradient(fx, fy + fanR * 0.55, fanR * 0.08, fx, fy + fanR * 0.36, fanR * 1.45);
     if (escapeMode) {
-      backGlow.addColorStop(0, `rgba(255, 86, 42, ${(0.48 + 0.16 * emergencyPulse).toFixed(3)})`);
-      backGlow.addColorStop(0.52, "rgba(170, 34, 24, 0.24)");
-      backGlow.addColorStop(1, "rgba(20, 10, 16, 0)");
+      backGlow.addColorStop(0.00, `rgba(195, 58, 32, ${(0.28 + 0.10 * emergencyPulse).toFixed(3)})`);
+      backGlow.addColorStop(0.45, "rgba(110, 26, 22, 0.12)");
+      backGlow.addColorStop(1.00, "rgba(8, 12, 22, 0)");
     } else {
-      backGlow.addColorStop(0, "rgba(255, 148, 56, 0.54)");
-      backGlow.addColorStop(0.42, "rgba(208, 86, 28, 0.28)");
-      backGlow.addColorStop(0.75, `rgba(${currentLevel.farRimRGB}, 0.18)`);
-      backGlow.addColorStop(1, "rgba(6, 12, 22, 0)");
+      backGlow.addColorStop(0.00, "rgba(204, 96, 36, 0.24)");
+      backGlow.addColorStop(0.42, "rgba(128, 56, 26, 0.11)");
+      backGlow.addColorStop(0.76, "rgba(28, 48, 72, 0.08)");
+      backGlow.addColorStop(1.00, "rgba(6, 12, 22, 0)");
     }
-    fctx.fillStyle = backGlow;
-    fctx.beginPath();
-    fctx.arc(fx, fy + fanR * 0.10, fanR * 1.35, 0, Math.PI * 2);
-    fctx.fill();
+    sctx.fillStyle = backGlow;
+    sctx.beginPath();
+    sctx.arc(fx, fy + fanR * 0.36, fanR * 1.45, 0, Math.PI * 2);
+    sctx.fill();
 
-    // Кольцевой кожух-туннель вытяжной шахты вентилятора
-    fctx.save();
-    fctx.strokeStyle = "rgba(5, 8, 15, 0.90)";
-    fctx.lineWidth = 13;
-    fctx.beginPath();
-    fctx.arc(fx, fy, fanR, 0, Math.PI * 2);
-    fctx.stroke();
+    // Кольцевой кожух вытяжной шахты (мягкий тёмный силуэт без светлых обводок)
+    sctx.save();
+    sctx.strokeStyle = "rgba(4, 7, 14, 0.78)";
+    sctx.lineWidth = 16;
+    sctx.beginPath();
+    sctx.arc(fx, fy, fanR, 0, Math.PI * 2);
+    sctx.stroke();
 
-    fctx.strokeStyle = escapeMode
-      ? "rgba(255, 96, 54, 0.26)"
-      : "rgba(164, 206, 228, 0.18)";
-    fctx.lineWidth = 2;
-    fctx.beginPath();
-    fctx.arc(fx, fy, fanR - 6, 0, Math.PI * 2);
-    fctx.stroke();
-
-    // Массивные вращающиеся лопасти-силуэты
-    fctx.translate(fx, fy);
-    fctx.rotate(fanAngle);
+    // Массивные вращающиеся лопасти-силуэты (без резких контрастных контуров и stroke)
+    sctx.translate(fx, fy);
+    sctx.rotate(fanAngle);
     for (let b = 0; b < bladeCount; b++) {
-      fctx.save();
-      fctx.rotate((b / bladeCount) * Math.PI * 2);
-      fctx.fillStyle = "rgba(4, 7, 13, 0.92)";
-      fctx.beginPath();
-      fctx.moveTo(13, -6);
-      fctx.lineTo(fanR - 7, -21);
-      fctx.lineTo(fanR - 4, 15);
-      fctx.lineTo(13, 8);
-      fctx.closePath();
-      fctx.fill();
-
-      // Тонкий контровой блик по ведущей кромке лопасти
-      fctx.strokeStyle = escapeMode
-        ? "rgba(255, 118, 68, 0.28)"
-        : "rgba(255, 178, 96, 0.24)";
-      fctx.lineWidth = 1.5;
-      fctx.beginPath();
-      fctx.moveTo(15, -5);
-      fctx.lineTo(fanR - 7, -20);
-      fctx.stroke();
-      fctx.restore();
+      sctx.save();
+      sctx.rotate((b / bladeCount) * Math.PI * 2);
+      sctx.fillStyle = "rgba(4, 7, 14, 0.84)";
+      sctx.beginPath();
+      sctx.moveTo(14, -7);
+      sctx.lineTo(fanR - 6, -22);
+      sctx.lineTo(fanR - 3, 16);
+      sctx.lineTo(14, 9);
+      sctx.closePath();
+      sctx.fill();
+      sctx.restore();
     }
 
-    // Тяжёлая центральная ступица-кок турбины
-    const hubGrad = fctx.createRadialGradient(-4, -4, 3, 0, 0, 22);
-    hubGrad.addColorStop(0, "#1d2a3d");
-    hubGrad.addColorStop(0.55, "#090f1a");
-    hubGrad.addColorStop(1, "#04060c");
-    fctx.fillStyle = hubGrad;
-    fctx.beginPath();
-    fctx.arc(0, 0, 21, 0, Math.PI * 2);
-    fctx.fill();
-    fctx.strokeStyle = "rgba(162, 204, 228, 0.20)";
-    fctx.lineWidth = 1.5;
-    fctx.stroke();
-    fctx.restore();
-
-    // Плотная атмосферная дымка поверх вентилятора для ощущения огромной дистанции
-    const fanMist = fctx.createRadialGradient(fx, fy + fanR * 0.26, 12, fx, fy + fanR * 0.16, fanR * 1.15);
-    fanMist.addColorStop(0, escapeMode ? "rgba(160, 38, 24, 0.20)" : "rgba(168, 78, 28, 0.18)");
-    fanMist.addColorStop(0.55, "rgba(10, 18, 32, 0.28)");
-    fanMist.addColorStop(1, "rgba(7, 13, 24, 0)");
-    fctx.fillStyle = fanMist;
-    fctx.beginPath();
-    fctx.arc(fx, fy + fanR * 0.16, fanR * 1.15, 0, Math.PI * 2);
-    fctx.fill();
+    // Тяжёлая центральная ступица-кок турбины (глухой силуэт без светлой обводки)
+    const hubGrad = sctx.createRadialGradient(-3, -3, 2, 0, 0, 23);
+    hubGrad.addColorStop(0, "#0c1422");
+    hubGrad.addColorStop(0.6, "#060a14");
+    hubGrad.addColorStop(1, "#04070e");
+    sctx.fillStyle = hubGrad;
+    sctx.beginPath();
+    sctx.arc(0, 0, 22, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.restore();
   }
 
-  // 2) Сверхдальний слой (0.18x): гигантские цилиндрические резервуары-силосы
+  // 2) Сверхдальний слой (0.18x): мягкие силуэты гигантских резервуаров-силосов
   const farShift = cameraX * 0.18 * 0.5;
   const siloSpan = 220;
   const sStart = Math.floor((farShift - 120) / siloSpan);
@@ -6176,55 +6161,37 @@ function renderFarParallaxBackdrop(sx, sy) {
     const sh = 148 + (seed % 4) * 24;
     const topY = H - 30 - sh;
 
-    // Цилиндрический объём резервуара
-    const sGrad = fctx.createLinearGradient(x, 0, x + sw, 0);
-    sGrad.addColorStop(0, "#081017");
-    sGrad.addColorStop(0.32, "#13222e");
-    sGrad.addColorStop(0.72, "#0b151e");
-    sGrad.addColorStop(1, "#060b10");
-    fctx.fillStyle = sGrad;
-    fctx.fillRect(x, topY, sw, sh);
+    const sGrad = sctx.createLinearGradient(x, 0, x + sw, 0);
+    sGrad.addColorStop(0, "#060b14");
+    sGrad.addColorStop(0.35, "#0d1826");
+    sGrad.addColorStop(0.75, "#08101b");
+    sGrad.addColorStop(1, "#050911");
+    sctx.fillStyle = sGrad;
+    sctx.fillRect(x, topY, sw, sh);
 
-    // Скруглённый купол и обручи силоса
-    fctx.beginPath();
-    fctx.ellipse(x + sw * 0.5, topY, sw * 0.5, 11, 0, Math.PI, 0);
-    fctx.fill();
+    sctx.beginPath();
+    sctx.ellipse(x + sw * 0.5, topY, sw * 0.5, 11, 0, Math.PI, 0);
+    sctx.fill();
 
-    fctx.fillStyle = "rgba(5, 9, 13, 0.72)";
-    fctx.fillRect(x - 2, topY + 34, sw + 4, 4);
-    fctx.fillRect(x - 2, topY + 78, sw + 4, 4);
-
-    // Тонкий контрсвет по левому краю резервуара
-    fctx.fillStyle = escapeMode
-      ? `rgba(210, 52, 48, ${0.14 + 0.10 * emergencyPulse})`
-      : `rgba(${currentLevel.farRimRGB}, 0.14)`;
-    fctx.fillRect(x + 2, topY, 2, sh);
-
-    // Редкие медленно мигающие красные габаритные огни на верхушках силосов
+    // Редкие приглушённые красные габаритные огни в глубине тумана
     if (seed === 0 || seed === 2 || seed === 4) {
       const bx = x + sw * 0.5;
-      const by = topY - 12;
-      fctx.fillStyle = "#080d12";
-      fctx.fillRect(bx - 1, by, 2, 12);
-
+      const by = topY - 10;
       const blinkRate = escapeMode ? 5.4 : 1.35;
       const blink = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(time * blinkRate + i * 2.1), 2.2);
-      const glowR = escapeMode ? 18 : 13;
-      const bGrad = fctx.createRadialGradient(bx, by, 0.5, bx, by, glowR);
-      bGrad.addColorStop(0, `rgba(255, 48, 42, ${0.95 * blink})`);
-      bGrad.addColorStop(0.35, `rgba(235, 32, 32, ${0.42 * blink})`);
-      bGrad.addColorStop(1, "rgba(235, 32, 32, 0)");
-      fctx.fillStyle = bGrad;
-      fctx.beginPath();
-      fctx.arc(bx, by, glowR, 0, Math.PI * 2);
-      fctx.fill();
-
-      fctx.fillStyle = `rgba(255, 195, 190, ${0.9 * blink})`;
-      fctx.fillRect(bx - 1, by - 1, 2, 2);
+      const glowR = escapeMode ? 18 : 14;
+      const bGrad = sctx.createRadialGradient(bx, by, 1, bx, by, glowR);
+      bGrad.addColorStop(0, `rgba(235, 48, 42, ${(0.55 * blink).toFixed(3)})`);
+      bGrad.addColorStop(0.45, `rgba(190, 28, 28, ${(0.22 * blink).toFixed(3)})`);
+      bGrad.addColorStop(1, "rgba(190, 28, 28, 0)");
+      sctx.fillStyle = bGrad;
+      sctx.beginPath();
+      sctx.arc(bx, by, glowR, 0, Math.PI * 2);
+      sctx.fill();
     }
   }
 
-  // 2b) Сектор 10: тёплые янтарно-натриевые проёмы контрового света (#d98a36) за тёмными вертикальными балками
+  // 2b) Сектор 10: мягкое приглушённое янтарное свечение в глубине реакторной шахты
   if (currentLevel.lightingTheme === "amber_industrial" && !escapeMode) {
     const winSpan = 195;
     const winShift = cameraX * 0.24 * 0.5;
@@ -6233,109 +6200,96 @@ function renderFarParallaxBackdrop(sx, sy) {
     for (let i = wStart; i <= wEnd; i++) {
       const wx = i * winSpan - winShift + 30;
       const ww = 92;
-      const wy = 34;
+      const wy = 46;
       const wh = H - 86;
-      const wGrad = fctx.createRadialGradient(wx + ww * 0.5, wy + wh * 0.38, 10, wx + ww * 0.5, wy + wh * 0.48, wh * 0.78);
-      wGrad.addColorStop(0, "rgba(246, 174, 78, 0.52)");
-      wGrad.addColorStop(0.45, "rgba(217, 138, 54, 0.28)");
-      wGrad.addColorStop(1, "rgba(217, 138, 54, 0)");
-      fctx.fillStyle = wGrad;
-      fctx.fillRect(wx - 28, wy - 12, ww + 56, wh + 24);
-
-      // Тёмные вертикальные балки-переплёты поверх янтарного проёма
-      fctx.fillStyle = "rgba(8, 10, 13, 0.88)";
-      fctx.fillRect(wx + 24, wy - 16, 10, wh + 32);
-      fctx.fillRect(wx + 58, wy - 16, 10, wh + 32);
+      const wGrad = sctx.createRadialGradient(wx + ww * 0.5, wy + wh * 0.56, 12, wx + ww * 0.5, wy + wh * 0.56, wh * 0.78);
+      wGrad.addColorStop(0, "rgba(218, 134, 48, 0.26)");
+      wGrad.addColorStop(0.5, "rgba(175, 92, 30, 0.12)");
+      wGrad.addColorStop(1, "rgba(175, 92, 30, 0)");
+      sctx.fillStyle = wGrad;
+      sctx.fillRect(wx - 28, wy - 12, ww + 56, wh + 24);
     }
   }
 
-  // 3) Основной дальний слой (0.3x): фермы мостовых кранов, колонны и переходы
+  // 3) Основной дальний слой (0.3x): приглушённые силуэты мостовых кранов и колонн (без резких контуров)
   const midShift = cameraX * 0.30 * 0.5;
   const colSpan = 260;
   const cStart = Math.floor((midShift - 160) / colSpan);
   const cEnd = Math.ceil((midShift + W + 160) / colSpan);
 
-  // Горизонтальная решётчатая ферма кран-балки
+  // Мягкая горизонтальная балка-ферма (приглушённый силуэт в тумане)
   const trussY = 74;
   const trussH = 22;
-  fctx.strokeStyle = "rgba(9, 15, 21, 0.92)";
-  fctx.fillStyle = "rgba(8, 13, 19, 0.90)";
-  fctx.fillRect(-20, trussY, W + 40, 3);
-  fctx.fillRect(-20, trussY + trussH, W + 40, 3);
+  sctx.fillStyle = "rgba(6, 10, 18, 0.64)";
+  sctx.fillRect(-20, trussY, W + 40, 4);
+  sctx.fillRect(-20, trussY + trussH, W + 40, 4);
 
-  fctx.lineWidth = 1.6;
-  const diagStep = 24;
+  sctx.strokeStyle = "rgba(7, 11, 19, 0.46)";
+  sctx.lineWidth = 2.4;
+  const diagStep = 28;
   const dStart = Math.floor((midShift - 40) / diagStep);
   const dEnd = Math.ceil((midShift + W + 40) / diagStep);
-  fctx.beginPath();
+  sctx.beginPath();
   for (let di = dStart; di <= dEnd; di++) {
     const dx1 = di * diagStep - midShift;
     const dx2 = dx1 + diagStep;
-    fctx.moveTo(dx1, trussY + 2);
-    fctx.lineTo(dx2, trussY + trussH);
-    fctx.moveTo(dx2, trussY + 2);
-    fctx.lineTo(dx1, trussY + trussH);
+    sctx.moveTo(dx1, trussY + 2);
+    sctx.lineTo(dx2, trussY + trussH);
+    sctx.moveTo(dx2, trussY + 2);
+    sctx.lineTo(dx1, trussY + trussH);
   }
-  fctx.stroke();
+  sctx.stroke();
 
-  // Вертикальные массивные колонны и крановые каретки (0.3x)
+  // Вертикальные массивные колонны комплекса (мягкие силуэты без резкой светлой обводки)
   for (let i = cStart; i <= cEnd; i++) {
     const cx = i * colSpan - midShift;
     const cw = 22 + (Math.abs(i * 19) % 2) * 10;
 
-    // Вертикальная несущая колонна комплекса
-    fctx.fillStyle = "rgba(7, 12, 17, 0.92)";
-    fctx.fillRect(cx, 0, cw, H);
-    fctx.fillStyle = escapeMode
-      ? `rgba(185, 36, 36, ${0.12 + 0.08 * emergencyPulse})`
-      : `rgba(${currentLevel.farRimRGB}, 0.11)`;
-    fctx.fillRect(cx + 1, 0, 1.5, H);
+    sctx.fillStyle = "rgba(5, 9, 16, 0.72)";
+    sctx.fillRect(cx, 0, cw, H);
 
-    // Поперечные рёбра колонны
-    fctx.fillStyle = "rgba(13, 22, 30, 0.85)";
-    for (let ry = 42; ry < H; ry += 46) {
-      fctx.fillRect(cx - 2, ry, cw + 4, 4);
-    }
-
-    // Силуэт крановой тележки с тросами под фермой на каждом втором пролёте
     if (Math.abs(i) % 2 === 1) {
       const tx = cx + colSpan * 0.48;
-      fctx.fillStyle = "rgba(8, 13, 19, 0.94)";
-      fctx.fillRect(tx - 18, trussY + trussH + 2, 36, 12);
-      fctx.strokeStyle = "rgba(14, 24, 32, 0.85)";
-      fctx.lineWidth = 1.1;
-      fctx.beginPath();
-      fctx.moveTo(tx - 6, trussY + trussH + 14);
-      fctx.lineTo(tx - 6, trussY + trussH + 58);
-      fctx.moveTo(tx + 6, trussY + trussH + 14);
-      fctx.lineTo(tx + 6, trussY + trussH + 58);
-      fctx.stroke();
-      fctx.fillRect(tx - 9, trussY + trussH + 56, 18, 9);
-
-      // Габаритный красный огонёк на кран-балке
-      const blinkRate = escapeMode ? 6.2 : 1.7;
-      const blink = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(time * blinkRate + i * 3.7), 2.0);
-      const bGrad = fctx.createRadialGradient(tx, trussY + trussH + 8, 0.5, tx, trussY + trussH + 8, 12);
-      bGrad.addColorStop(0, `rgba(255, 42, 42, ${0.9 * blink})`);
-      bGrad.addColorStop(1, "rgba(255, 42, 42, 0)");
-      fctx.fillStyle = bGrad;
-      fctx.beginPath();
-      fctx.arc(tx, trussY + trussH + 8, 12, 0, Math.PI * 2);
-      fctx.fill();
+      sctx.fillStyle = "rgba(6, 10, 17, 0.72)";
+      sctx.fillRect(tx - 18, trussY + trussH + 2, 36, 12);
     }
   }
 
+  sctx.restore();
+  sctx.restore();
+
+  // === ЭТАП B: Переносим мягкий предрендер на farBgCanvas с лёгким blur + накрываем плотной холодной индиго-дымкой (65–80%) ===
+  fctx.save();
+  fctx.clearRect(0, 0, W, H);
+  fctx.imageSmoothingEnabled = true;
+  if ("imageSmoothingQuality" in fctx) fctx.imageSmoothingQuality = "high";
+  if ("filter" in fctx) fctx.filter = "blur(1.8px)";
+  fctx.drawImage(farBgSoftCanvas, -4, -4, W + 8, H + 8);
+  if ("filter" in fctx) fctx.filter = "none";
   fctx.restore();
 
-  // 4) Лёгкий индустриальный туман глубины (в EMERGENCY ESCAPE с тревожным красным подтоном)
-  const fogGrad = fctx.createLinearGradient(0, H * 0.25, 0, H);
-  fogGrad.addColorStop(0, "rgba(10, 18, 26, 0.08)");
-  fogGrad.addColorStop(0.6, escapeMode
-    ? `rgba(110, 20, 22, ${0.14 + 0.10 * emergencyPulse})`
-    : `rgba(${currentLevel.farFogRGB}, 0.26)`);
-  fogGrad.addColorStop(1, "rgba(7, 11, 16, 0.62)");
-  fctx.fillStyle = fogGrad;
+  // Плотная холодная индиго-дымка (68–76%), превращающая вентилятор в далёкий тёмный силуэт в густом тумане
+  const mistVeil = fctx.createLinearGradient(0, 0, 0, H);
+  if (escapeMode) {
+    mistVeil.addColorStop(0.00, "rgba(10, 8, 16, 0.74)");
+    mistVeil.addColorStop(0.55, `rgba(28, 12, 18, ${(0.70 + 0.06 * emergencyPulse).toFixed(3)})`);
+    mistVeil.addColorStop(1.00, "rgba(22, 10, 14, 0.66)");
+  } else {
+    mistVeil.addColorStop(0.00, "rgba(5, 10, 20, 0.76)");
+    mistVeil.addColorStop(0.52, "rgba(8, 15, 28, 0.72)");
+    mistVeil.addColorStop(0.84, "rgba(11, 18, 30, 0.66)");
+    mistVeil.addColorStop(1.00, "rgba(14, 18, 26, 0.64)");
+  }
+  fctx.fillStyle = mistVeil;
   fctx.fillRect(0, 0, W, H);
+
+  // Мягкое размытое тёплое пятно в самой нижней глубине за окнами (едва пробивается сквозь туман)
+  const lowWarmHaze = fctx.createLinearGradient(0, H * 0.56, 0, H);
+  lowWarmHaze.addColorStop(0.00, "rgba(180, 74, 24, 0)");
+  lowWarmHaze.addColorStop(0.65, escapeMode ? "rgba(175, 42, 24, 0.11)" : "rgba(172, 74, 24, 0.10)");
+  lowWarmHaze.addColorStop(1.00, escapeMode ? "rgba(210, 52, 26, 0.22)" : "rgba(195, 86, 28, 0.18)");
+  fctx.fillStyle = lowWarmHaze;
+  fctx.fillRect(0, H * 0.56, W, H * 0.44);
 
   // 5) Подземная атмосфера (y > 60): закрываем открытые окна за стенами глухой подземной кладкой и трубами
   const isAmberSector = currentLevel.lightingTheme === "amber_industrial";
@@ -6350,23 +6304,158 @@ function renderFarParallaxBackdrop(sx, sy) {
 
     fctx.save();
     fctx.globalAlpha = ugAlpha;
-    // В Sector 10 подполье намеренно уходит в холодный сине-стальной мрак для контраста с янтарным верхом
     fctx.fillStyle = isAmberSector ? "#060c14" : (isEmergSector ? "#0a070c" : "#060a0f");
     fctx.fillRect(px, 0, stripW + 1, H);
 
-    // Горизонтальные швы подземной бетонной кладки
     fctx.fillStyle = isAmberSector ? "rgba(18, 34, 48, 0.72)" : "rgba(15, 22, 30, 0.72)";
     for (let row = 24; row < H; row += 34) {
       fctx.fillRect(px, row, stripW + 1, 2);
     }
 
-    // Вертикальные магистральные трубы под землёй
     const pPhase = (((px + pipeShift) % 72) + 72) % 72;
     if (pPhase < 14) {
       fctx.fillStyle = pPhase < 5 ? (isAmberSector ? "#132638" : "#121e2a") : "#090f16";
       fctx.fillRect(px, 0, stripW + 1, H);
     }
     fctx.restore();
+  }
+
+  // === ЭТАП C: Вписываем оконные проёмы и жалюзи в 3D-раму (мутное промышленное стекло + глубокая внутренняя тень AO) ===
+  // Рисуется на farBgCanvas строго ПОЗАДИ непрозрачной 3D-рамы и прутьев стены, поэтому идеально маскируется по проёмам.
+  const wallTileW = 512;
+  const wallTileH = 556;
+  const firstWallIdx = Math.floor(cameraX / wallTileW) - 1;
+  const lastWallIdx = Math.ceil((cameraX + canvas.width) / wallTileW) + 1;
+
+  for (let idx = firstWallIdx; idx <= lastWallIdx; idx++) {
+    const wallKey = getWallTileKey(idx);
+    if (wallKey !== "wall" && wallKey !== "wallVar1" && wallKey !== "wallVar2") continue;
+
+    const worldLeft = idx * wallTileW;
+    const midX = worldLeft + wallTileW * 0.5;
+    const maxGy = Math.max(getGroundY(worldLeft), getGroundY(midX), getGroundY(worldLeft + wallTileW));
+    const tx = (worldLeft - cameraX + sx) * 0.5;
+    const ty = (maxGy + 24 - wallTileH - cameraY + sy) * 0.5;
+    const tw = wallTileW * 0.5;
+    const th = wallTileH * 0.5;
+
+    // 1) Основное переплётное окно (u0: 0.156, v0: 0.219, uw: 0.297, vh: 0.406)
+    const wx = tx + tw * 0.156 - 2;
+    const wy = ty + th * 0.219 - 2;
+    const ww = tw * 0.297 + 4;
+    const wh = th * 0.406 + 4;
+
+    if (wx + ww > 0 && wx < W && wy + wh > 0 && wy < H) {
+      fctx.save();
+      fctx.beginPath();
+      fctx.rect(wx, wy, ww, wh);
+      fctx.clip();
+
+      // 1a) Едва заметный слой мутного промышленного стекла (холодный градиент сверху вниз)
+      const glassGrad = fctx.createLinearGradient(wx, wy, wx, wy + wh);
+      glassGrad.addColorStop(0.00, "rgba(124, 174, 202, 0.14)");
+      glassGrad.addColorStop(0.42, "rgba(62, 98, 126, 0.05)");
+      glassGrad.addColorStop(1.00, "rgba(10, 18, 30, 0.20)");
+      fctx.fillStyle = glassGrad;
+      fctx.fillRect(wx, wy, ww, wh);
+
+      // 1b) Пара тонких мягких диагональных бликов на стекле
+      const sheenA = fctx.createLinearGradient(wx, wy, wx + ww, wy + wh * 0.72);
+      sheenA.addColorStop(0.00, "rgba(182, 226, 244, 0)");
+      sheenA.addColorStop(0.28, "rgba(182, 226, 244, 0.075)");
+      sheenA.addColorStop(0.38, "rgba(182, 226, 244, 0)");
+      sheenA.addColorStop(0.56, "rgba(164, 214, 236, 0.050)");
+      sheenA.addColorStop(0.68, "rgba(164, 214, 236, 0)");
+      sheenA.addColorStop(1.00, "rgba(164, 214, 236, 0)");
+      fctx.fillStyle = sheenA;
+      fctx.fillRect(wx, wy, ww, wh);
+
+      // 1c) Слабая грязь и запылённость по углам стекла
+      const grime = fctx.createRadialGradient(
+        wx + ww * 0.5, wy + wh * 0.48, Math.min(ww, wh) * 0.18,
+        wx + ww * 0.5, wy + wh * 0.50, Math.hypot(ww, wh) * 0.58
+      );
+      grime.addColorStop(0.00, "rgba(4, 8, 14, 0)");
+      grime.addColorStop(0.62, "rgba(4, 8, 14, 0.16)");
+      grime.addColorStop(1.00, "rgba(3, 6, 12, 0.58)");
+      fctx.fillStyle = grime;
+      fctx.fillRect(wx, wy, ww, wh);
+
+      // 1d) Глубокая мягкая внутренняя тень (Inset AO) по периметру рамы — рама бросает тень вглубь проёма
+      const aoTop = fctx.createLinearGradient(0, wy, 0, wy + wh * 0.34);
+      aoTop.addColorStop(0.00, "rgba(2, 4, 9, 0.94)");
+      aoTop.addColorStop(0.40, "rgba(2, 4, 9, 0.54)");
+      aoTop.addColorStop(1.00, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = aoTop;
+      fctx.fillRect(wx, wy, ww, wh * 0.34);
+
+      const aoBot = fctx.createLinearGradient(0, wy + wh, 0, wy + wh * 0.78);
+      aoBot.addColorStop(0.00, "rgba(2, 4, 9, 0.80)");
+      aoBot.addColorStop(0.45, "rgba(2, 4, 9, 0.32)");
+      aoBot.addColorStop(1.00, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = aoBot;
+      fctx.fillRect(wx, wy + wh * 0.78, ww, wh * 0.22);
+
+      const aoLeft = fctx.createLinearGradient(wx, 0, wx + ww * 0.26, 0);
+      aoLeft.addColorStop(0.00, "rgba(2, 4, 9, 0.84)");
+      aoLeft.addColorStop(0.48, "rgba(2, 4, 9, 0.34)");
+      aoLeft.addColorStop(1.00, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = aoLeft;
+      fctx.fillRect(wx, wy, ww * 0.26, wh);
+
+      const aoRight = fctx.createLinearGradient(wx + ww, 0, wx + ww * 0.74, 0);
+      aoRight.addColorStop(0.00, "rgba(2, 4, 9, 0.84)");
+      aoRight.addColorStop(0.48, "rgba(2, 4, 9, 0.34)");
+      aoRight.addColorStop(1.00, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = aoRight;
+      fctx.fillRect(wx + ww * 0.74, wy, ww * 0.26, wh);
+
+      fctx.restore();
+    }
+
+    // 2) Вентиляционные жалюзи справа (u0: 0.688, v0: 0.250, uw: 0.188, vh: 0.250)
+    const lx = tx + tw * 0.688 - 2;
+    const ly = ty + th * 0.250 - 2;
+    const lw = tw * 0.188 + 4;
+    const lh = th * 0.250 + 4;
+
+    if (lx + lw > 0 && lx < W && ly + lh > 0 && ly < H) {
+      fctx.save();
+      fctx.beginPath();
+      fctx.rect(lx, ly, lw, lh);
+      fctx.clip();
+
+      // Лёгкое внутреннее затемнение шахты за жалюзи
+      fctx.fillStyle = "rgba(3, 6, 12, 0.36)";
+      fctx.fillRect(lx, ly, lw, lh);
+
+      // Глубокая внутренняя тень по периметру проёма жалюзи
+      const lTop = fctx.createLinearGradient(0, ly, 0, ly + lh * 0.38);
+      lTop.addColorStop(0, "rgba(2, 4, 9, 0.94)");
+      lTop.addColorStop(1, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = lTop;
+      fctx.fillRect(lx, ly, lw, lh * 0.38);
+
+      const lBot = fctx.createLinearGradient(0, ly + lh, 0, ly + lh * 0.74);
+      lBot.addColorStop(0, "rgba(2, 4, 9, 0.84)");
+      lBot.addColorStop(1, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = lBot;
+      fctx.fillRect(lx, ly + lh * 0.74, lw, lh * 0.26);
+
+      const lLeft = fctx.createLinearGradient(lx, 0, lx + lw * 0.32, 0);
+      lLeft.addColorStop(0, "rgba(2, 4, 9, 0.86)");
+      lLeft.addColorStop(1, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = lLeft;
+      fctx.fillRect(lx, ly, lw * 0.32, lh);
+
+      const lRight = fctx.createLinearGradient(lx + lw, 0, lx + lw * 0.68, 0);
+      lRight.addColorStop(0, "rgba(2, 4, 9, 0.86)");
+      lRight.addColorStop(1, "rgba(2, 4, 9, 0)");
+      fctx.fillStyle = lRight;
+      fctx.fillRect(lx + lw * 0.68, ly, lw * 0.32, lh);
+
+      fctx.restore();
+    }
   }
 }
 
@@ -7696,21 +7785,19 @@ function drawVolumetricShafts(glActive) {
     const topHalf = sh.width * 0.38;
     const botHalf = sh.width * 0.76;
 
-    // 4 концентрических слоя с Гауссовым спадом ширины — полностью мягкие, без жёстких боковых граней
-    const layers = [
-      { wScale: 1.75, aScale: 0.24 },
-      { wScale: 1.32, aScale: 0.36 },
-      { wScale: 0.92, aScale: 0.44 },
-      { wScale: 0.52, aScale: 0.38 },
-    ];
-    for (let li = 0; li < layers.length; li++) {
-      const ws = layers[li].wScale;
-      const la = alpha * layers[li].aScale;
+    // 10 плавно перекрывающихся Гауссовых слоёв (без заметных полос-клиньев и ступенек)
+    const shaftSteps = 10;
+    for (let li = 0; li < shaftSteps; li++) {
+      const t = li / (shaftSteps - 1); // 0 (широкий внешний) -> 1 (узкое мягкое ядро)
+      const ws = 1.85 - t * 1.38;
+      const gauss = Math.exp(-Math.pow((1 - t) * 1.45, 2));
+      const la = alpha * (0.045 + 0.135 * gauss);
       const g = ctx.createLinearGradient(sh.x, topY, botX, botY);
-      g.addColorStop(0, `rgba(${rgb}, ${(la * 0.95).toFixed(3)})`);
-      g.addColorStop(0.52, `rgba(${rgb}, ${(la * 0.48).toFixed(3)})`);
-      g.addColorStop(0.86, `rgba(${rgb}, ${(la * 0.14).toFixed(3)})`);
-      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      g.addColorStop(0.00, `rgba(${rgb}, ${(la * 0.90).toFixed(4)})`);
+      g.addColorStop(0.28, `rgba(${rgb}, ${(la * 0.62).toFixed(4)})`);
+      g.addColorStop(0.58, `rgba(${rgb}, ${(la * 0.28).toFixed(4)})`);
+      g.addColorStop(0.84, `rgba(${rgb}, ${(la * 0.06).toFixed(4)})`);
+      g.addColorStop(1.00, `rgba(${rgb}, 0)`);
 
       const bl = botX - botHalf * ws;
       const br = botX + botHalf * ws;
@@ -8002,34 +8089,59 @@ function drawLamps(glActive) {
       activeTopA = 0.19 * intensity;
     }
 
-    // Мягкий аддитивный Bloom-ореол вокруг самой потолочной лампы
+    // Бесшовный эллиптический Bloom-ореол вокруг плафона лампы (градиент масштабируется вместе с формой до строгого alpha = 0)
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const haloGrad = ctx.createRadialGradient(lx, lampTopY + 48, 8, lx, lampTopY + 52, 142);
-    haloGrad.addColorStop(0, `rgba(${activeLampRGB}, ${(0.46 * intensity).toFixed(3)})`);
-    haloGrad.addColorStop(0.35, `rgba(${activeLampRGB}, ${(0.18 * intensity).toFixed(3)})`);
-    haloGrad.addColorStop(1, `rgba(${activeLampRGB}, 0)`);
+    ctx.save();
+    ctx.translate(lx, lampTopY + 50);
+    ctx.scale(1.0, 0.48);
+    const haloR = 215;
+    const haloGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, haloR);
+    haloGrad.addColorStop(0.00, `rgba(${activeLampRGB}, ${(0.38 * intensity).toFixed(4)})`);
+    haloGrad.addColorStop(0.20, `rgba(${activeLampRGB}, ${(0.20 * intensity).toFixed(4)})`);
+    haloGrad.addColorStop(0.44, `rgba(${activeLampRGB}, ${(0.075 * intensity).toFixed(4)})`);
+    haloGrad.addColorStop(0.72, `rgba(${activeLampRGB}, ${(0.016 * intensity).toFixed(4)})`);
+    haloGrad.addColorStop(1.00, `rgba(${activeLampRGB}, 0)`);
     ctx.fillStyle = haloGrad;
     ctx.beginPath();
-    ctx.ellipse(lx, lampTopY + 50, 142, 68, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    // Трёхслойный объёмный конус света с мягкими перьевыми краями (без резкой треугольной кромки)
+    // Плавный объёмный световой конус: мягкое радиальное облако + 10 тонко растушёванных Гауссовых полос без видимых ступенек
     ctx.globalCompositeOperation = "screen";
-    const coneLayers = [
-      { wScale: 1.38, aScale: 0.28 },
-      { wScale: 1.00, aScale: 0.44 },
-      { wScale: 0.56, aScale: 0.48 },
-    ];
-    for (let cl = 0; cl < coneLayers.length; cl++) {
-      const ws = coneLayers[cl].wScale;
-      const la = activeTopA * coneLayers[cl].aScale;
-      const topHalfW = (isEmergCorridor ? 34 : 44) * ws;
+
+    // Мягкая верхняя рассеянная «подушка» под лампой (убирает любые резкие клинья у потолка и над окнами)
+    ctx.save();
+    ctx.translate(lx, coneTopY + 62);
+    ctx.scale(1.0, 0.88);
+    const softPoolR = isEmergCorridor ? 210 : 280;
+    const softPool = ctx.createRadialGradient(0, -34, 8, 0, 0, softPoolR);
+    softPool.addColorStop(0.00, `rgba(${activeLampRGB}, ${(activeTopA * 0.42).toFixed(4)})`);
+    softPool.addColorStop(0.32, `rgba(${activeLampRGB}, ${(activeTopA * 0.18).toFixed(4)})`);
+    softPool.addColorStop(0.64, `rgba(${activeLampRGB}, ${(activeTopA * 0.045).toFixed(4)})`);
+    softPool.addColorStop(1.00, `rgba(${activeLampRGB}, 0)`);
+    ctx.fillStyle = softPool;
+    ctx.beginPath();
+    ctx.arc(0, 0, softPoolR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const coneSteps = 10;
+    const coneRad = isEmergCorridor ? 320 : 390;
+    for (let cl = 0; cl < coneSteps; cl++) {
+      const t = cl / (coneSteps - 1);
+      const ws = 1.56 - t * 1.12;
+      const gauss = Math.exp(-Math.pow((1 - t) * 1.5, 2));
+      const la = activeTopA * (0.032 + 0.088 * gauss);
+      const topHalfW = (isEmergCorridor ? 38 : 50) * ws;
       const botHalfW = spreadHalf * ws;
-      const cone = ctx.createRadialGradient(lx, coneTopY + 6, 12, lx, coneTopY + 235, isEmergCorridor ? 310 : 370);
-      cone.addColorStop(0, `rgba(${activeLampRGB}, ${la.toFixed(3)})`);
-      cone.addColorStop(0.58, `rgba(${activeLampRGB}, ${(la * 0.34).toFixed(3)})`);
-      cone.addColorStop(1, `rgba(${activeLampRGB}, 0)`);
+      const cone = ctx.createRadialGradient(lx, coneTopY + 4, 14, lx, coneTopY + 205, coneRad);
+      cone.addColorStop(0.00, `rgba(${activeLampRGB}, ${la.toFixed(4)})`);
+      cone.addColorStop(0.32, `rgba(${activeLampRGB}, ${(la * 0.56).toFixed(4)})`);
+      cone.addColorStop(0.62, `rgba(${activeLampRGB}, ${(la * 0.18).toFixed(4)})`);
+      cone.addColorStop(0.86, `rgba(${activeLampRGB}, ${(la * 0.03).toFixed(4)})`);
+      cone.addColorStop(1.00, `rgba(${activeLampRGB}, 0)`);
       ctx.fillStyle = cone;
       ctx.beginPath();
       ctx.moveTo(lx - topHalfW, coneTopY);
